@@ -67,7 +67,7 @@ export const TIERS = {
 
 function coarsePointer() {
   try {
-    return window.matchMedia('(pointer: coarse)').matches;
+    return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   } catch {
     return false;
   }
@@ -75,13 +75,14 @@ function coarsePointer() {
 
 function saveData() {
   try {
-    return !!(navigator.connection && navigator.connection.saveData);
+    return typeof navigator !== 'undefined' && !!(navigator.connection && navigator.connection.saveData);
   } catch {
     return false;
   }
 }
 
 function hardwareHint() {
+  if (typeof navigator === 'undefined') return { cores: 4, mem: 4 };
   const cores = navigator.hardwareConcurrency || 4;
   const mem = navigator.deviceMemory || 4;
   return { cores, mem };
@@ -94,7 +95,10 @@ export function detectQuality(search = typeof location !== 'undefined' ? locatio
   if (raw === 'med' || raw === 'medium' || raw === 'desktop') return { ...TIERS.med };
   if (raw === 'high' || raw === 'ultra') return { ...TIERS.high };
 
-  const width = typeof window !== 'undefined' ? window.innerWidth : 1200;
+  // Node / headless scripts: no DOM — stay on the laptop default.
+  if (typeof window === 'undefined') return { ...TIERS.med };
+
+  const width = window.innerWidth || 1200;
   const { cores, mem } = hardwareHint();
   if (width < 800 || coarsePointer() || saveData() || cores <= 4 || mem <= 2) {
     return { ...TIERS.low };
