@@ -59,9 +59,9 @@ function heightToNormal(height, w, h, strength) {
  * window grid. Curtain wall is the exception: the glass is the wall.
  */
 export const FAMILIES = {
-  limestone: { bay: 3.05, floor: 3.62, winW: 0.36, winH: 0.5, wall: 'ashlar', base: '#ddd6c8', mortar: '#b9b2a4', trim: '#f3eee4', glass: '#243440', blockW: 46, blockH: 28 },
-  stone: { bay: 3.28, floor: 3.48, winW: 0.46, winH: 0.46, wall: 'ashlar', base: '#cfc6b8', mortar: '#a79e92', trim: '#e6dfd2', glass: '#1d2a34', blockW: 40, blockH: 24 },
-  brick: { bay: 3.12, floor: 3.32, winW: 0.44, winH: 0.44, wall: 'brick', base: '#8d4d3f', mortar: '#d5cfc4', trim: '#e7e0d4', glass: '#1a242c', blockW: 18, blockH: 8 },
+  limestone: { bay: 3.05, floor: 3.62, winW: 0.36, winH: 0.5, wall: 'ashlar', base: '#c9c0b0', mortar: '#8f877a', trim: '#e4ddd0', glass: '#243440', blockW: 46, blockH: 28 },
+  stone: { bay: 3.28, floor: 3.48, winW: 0.46, winH: 0.46, wall: 'ashlar', base: '#b9b0a2', mortar: '#7e766c', trim: '#d9d1c3', glass: '#1d2a34', blockW: 40, blockH: 24 },
+  brick: { bay: 3.12, floor: 3.32, winW: 0.44, winH: 0.44, wall: 'brick', base: '#824538', mortar: '#cfc7ba', trim: '#e0d8cb', glass: '#1a242c', blockW: 18, blockH: 8 },
   concrete: { bay: 4.4, floor: 3.15, winW: 0.62, winH: 0.22, wall: 'panel', base: '#b7b5ae', mortar: '#8e8c86', trim: '#d5d3cc', glass: '#2a3338', blockW: 64, blockH: 36 },
   arena: { bay: 6.4, floor: 3.1, winW: 0.18, winH: 0.1, wall: 'rib', base: '#6e757c', mortar: '#4c535a', trim: '#c5ccd2', glass: '#1c242c', blockW: 8, blockH: 22 },
   station: { bay: 2.7, floor: 3.2, winW: 0.42, winH: 0.4, wall: 'brick', base: '#7d5848', mortar: '#d9d1c4', trim: '#efe6d6', glass: '#243038', blockW: 16, blockH: 8 },
@@ -136,18 +136,35 @@ function paintWall(ctx, hgt, w, h, spec, rand) {
   }
   ctx.fillStyle = mortar;
   ctx.fillRect(0, 0, w, h);
-  hgt.fill(0.35);
+  hgt.fill(0.28);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((x + y * 3) % 17 === 0) {
+        ctx.fillStyle = shade(mortar, 0.88 + rand() * 0.1);
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
   for (let y = 0, course = 0; y < h; y += blockH, course++) {
     const shift = course % 2 ? blockW * 0.45 : 0;
     for (let x = -blockW; x < w + blockW; x += blockW) {
-      ctx.fillStyle = shade(base, 0.94 + rand() * 0.12);
-      ctx.fillRect(x + shift, y, blockW - 1.5, blockH - 1.4);
-      const hh = 0.58 + rand() * 0.1;
+      const tone = 0.88 + rand() * 0.16;
+      ctx.fillStyle = shade(base, tone);
+      ctx.fillRect(x + shift, y, blockW - 1.8, blockH - 1.6);
+      // Bevel / joint relief so limestone and campus stone keep reading under ACES.
+      ctx.fillStyle = shade(base, tone * 1.08);
+      ctx.fillRect(x + shift + 1, y + 1, blockW - 4, 2);
+      ctx.fillStyle = shade(base, tone * 0.82);
+      ctx.fillRect(x + shift + 1, y + blockH - 3.2, blockW - 4, 1.4);
+      const hh = 0.62 + rand() * 0.14;
       for (let py = 1; py < blockH - 2; py++) {
         for (let px = 1; px < blockW - 2; px++) {
           const ix = Math.floor(x + shift + px);
           const iy = y + py;
-          if (ix >= 0 && iy >= 0 && ix < w && iy < h) hgt[iy * w + ix] = hh;
+          if (ix >= 0 && iy >= 0 && ix < w && iy < h) {
+            const edge = px < 2 || py < 2 || px > blockW - 4 || py > blockH - 4;
+            hgt[iy * w + ix] = edge ? hh * 0.72 : hh;
+          }
         }
       }
     }
@@ -237,7 +254,7 @@ function paintFacade(spec, seed) {
     }
   }
 
-  const normal = heightToNormal(hgt, w, h, spec.wall === 'curtain' ? 1.6 : spec.wall === 'brick' ? 5.2 : 4.1);
+  const normal = heightToNormal(hgt, w, h, spec.wall === 'curtain' ? 1.6 : spec.wall === 'brick' ? 5.2 : 4.4);
   return {
     map: canvasTexture(color),
     normalMap: canvasTexture(normal, { color: false }),
@@ -318,9 +335,18 @@ function paintRoof(kind) {
     rg.fillStyle = 'rgb(0,200,20)';
     rg.fillRect(0, 0, w, h);
   } else {
-    g.fillStyle = '#2c3034';
+    g.fillStyle = '#2a2e32';
     g.fillRect(0, 0, w, h);
-    hgt.fill(0.5);
+    hgt.fill(0.48);
+    const rand = rng(29);
+    for (let i = 0; i < 2200; i++) {
+      const x = Math.floor(rand() * w);
+      const y = Math.floor(rand() * h);
+      const tone = rand();
+      g.fillStyle = tone > 0.7 ? '#4a5056' : tone > 0.35 ? '#23272b' : '#353a3f';
+      g.fillRect(x, y, 1 + (rand() > 0.75 ? 1 : 0), 1);
+      hgt[y * w + x] = 0.35 + tone * 0.45;
+    }
     g.strokeStyle = '#3a4044';
     g.lineWidth = 2;
     for (let y = 0; y <= h; y += 64) {
@@ -328,10 +354,14 @@ function paintRoof(kind) {
       g.moveTo(0, y);
       g.lineTo(w, y);
       g.stroke();
-      for (let x = 0; x < w; x++) if (y < h) hgt[y * w + x] = 0.3;
+      for (let x = 0; x < w; x++) if (y < h) hgt[y * w + x] = 0.28;
     }
-    rg.fillStyle = 'rgb(0,230,8)';
+    rg.fillStyle = 'rgb(0,215,12)';
     rg.fillRect(0, 0, w, h);
+    rg.fillStyle = 'rgb(0,185,28)';
+    for (let i = 0; i < 80; i++) {
+      rg.fillRect(Math.floor(rand() * w), Math.floor(rand() * h), 6, 4);
+    }
   }
   return {
     map: canvasTexture(c),

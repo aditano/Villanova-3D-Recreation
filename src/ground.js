@@ -35,14 +35,14 @@ function sampleWear(wear, x, z) {
   };
 }
 
-/** Soft multi-scale blotches. No directional strokes — those tile at walk distance. */
+/** Soft multi-scale mottling. Keep blotches small so aerial and walk do not read as neon dots. */
 function grassMaps() {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#b9c9a4';
+  ctx.fillStyle = '#b7c8a4';
   ctx.fillRect(0, 0, size, size);
   const blot = (count, minR, maxR, alpha) => {
     for (let i = 0; i < count; i++) {
@@ -50,18 +50,18 @@ function grassMaps() {
       const y = Math.random() * size;
       const rx = minR + Math.random() * (maxR - minR);
       const ry = rx * (0.55 + Math.random() * 0.9);
-      const g = 95 + Math.floor(Math.random() * 90);
-      const r = 48 + Math.floor(Math.random() * 55);
-      const b = 36 + Math.floor(Math.random() * 32);
-      ctx.fillStyle = `rgba(${r},${g},${b},${alpha * (0.55 + Math.random() * 0.45)})`;
+      const g = 95 + Math.floor(Math.random() * 70);
+      const r = 48 + Math.floor(Math.random() * 42);
+      const b = 36 + Math.floor(Math.random() * 28);
+      ctx.fillStyle = `rgba(${r},${g},${b},${alpha * (0.45 + Math.random() * 0.4)})`;
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
   };
-  blot(34, 80, 210, 0.32);
-  blot(95, 22, 72, 0.38);
-  blot(260, 6, 20, 0.42);
+  blot(18, 70, 160, 0.22);
+  blot(90, 18, 48, 0.28);
+  blot(260, 4, 14, 0.32);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
@@ -380,10 +380,10 @@ export function buildGround(data, yAt) {
       tint[0] = tint[0] * (1 - dirt) + (0.72 + grit * 0.22) * dirt;
       tint[1] = tint[1] * (1 - dirt) + (0.58 + grit * 0.12) * dirt;
       tint[2] = tint[2] * (1 - dirt) + (0.36 + grit * 0.08) * dirt;
-      const shade = 1 - wearS.ao * 0.68;
-      tint[0] *= shade;
+      const shade = 1 - wearS.ao * 0.82;
+      tint[0] *= shade * 0.92;
       tint[1] *= shade;
-      tint[2] *= shade;
+      tint[2] *= shade * 0.88;
       if (wearS.pavement > 0.5) {
         const p = Math.min(1, (wearS.pavement - 0.5) / 0.45);
         tint = [
@@ -430,7 +430,7 @@ export function buildGround(data, yAt) {
     envMapIntensity: 0.04,
     vertexColors: true,
   });
-  material.normalScale = new THREE.Vector2(1.55, 1.55);
+  material.normalScale = new THREE.Vector2(1.15, 1.15);
 
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
@@ -501,7 +501,7 @@ function buildTufts(data, yAt, wear) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const mat = new THREE.MeshStandardMaterial({
     map: grassCardTexture(),
-    color: 0x3c9a3c,
+    color: 0x3a7e3a,
     roughness: 1,
     metalness: 0,
     alphaTest: 0.35,

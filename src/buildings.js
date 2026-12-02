@@ -315,7 +315,8 @@ function stackShell(parts, ring, y0, eave, spec, acc, opts = {}) {
 function buildStock(b, yAt, parts, acc, kind) {
   const fam = familyName(b, kind);
   const spec = FAMILIES[fam];
-  const articulate = kind === 'gothic' || kind === 'hall' || kind === 'dorm' || kind === 'center' || kind === 'block';
+  const landmark = kind === 'center' || kind === 'hall' || kind === 'gothic';
+  const articulate = landmark || kind === 'dorm' || kind === 'block';
   const ring = chamferRing(b.f, kind === 'house' ? 0.48 : b.h > 8 ? 1.05 : 0.62);
   const y0 = footprintBase(b.f, yAt);
   const frame = orientedFrame(ring);
@@ -342,9 +343,10 @@ function buildStock(b, yAt, parts, acc, kind) {
     ribSpacing: kind === 'garage' ? 4.8 : 2.6,
     piers: articulate,
     quoins: articulate,
-    cornicePush: kind === 'gothic' || kind === 'hall' ? 1.45 : 1.15,
-    basePush: 0.28,
-    baseH: 1.2,
+    cornicePush: landmark ? 1.55 : 1.15,
+    cornice: landmark ? 1.15 : undefined,
+    basePush: landmark ? 0.36 : 0.28,
+    baseH: landmark ? 1.45 : 1.2,
   });
   if (pitched) addPitched(walls, parts.slate, frame, eave, rise);
   else {
@@ -353,6 +355,27 @@ function buildStock(b, yAt, parts, acc, kind) {
     if (b.h >= 9 && frame.length > 16) {
       const [cx, cz] = ringCentroid(ring);
       addBox(parts.mech, cx, eave + 0.7, cz, Math.min(8, frame.length * 0.18), 1.15, Math.min(5, frame.width * 0.22), 0.4);
+    }
+  }
+  // Connelly / Mendel-scale halls: a low south porch reads as stone entry without unique assets.
+  if ((kind === 'center' || (kind === 'hall' && b.h >= 16)) && shell?.edges) {
+    let south = shell.edges[0];
+    for (const edge of shell.edges) {
+      if ((edge.az + edge.bz) / 2 > (south.az + south.bz) / 2) south = edge;
+    }
+    if (south && south.len > 10) {
+      const yaw = Math.atan2(south.nx, south.nz);
+      const mid = south.len * 0.5;
+      const doorX = south.ax + south.dx * mid + south.nx * 1.55;
+      const doorZ = south.az + south.dz * mid + south.nz * 1.55;
+      addBox(parts.trim, doorX, y0 + 2.35, doorZ, Math.min(9.5, south.len * 0.42), 0.38, 2.4, yaw);
+      const cols = Math.min(5, Math.max(2, Math.floor(south.len / 7)));
+      for (let i = 1; i <= cols; i++) {
+        const along = (i / (cols + 1)) * Math.min(south.len, 18);
+        const x = south.ax + south.dx * (mid - Math.min(south.len, 18) * 0.5 + along) + south.nx * 1.35;
+        const z = south.az + south.dz * (mid - Math.min(south.len, 18) * 0.5 + along) + south.nz * 1.35;
+        addBox(parts.trim, x, y0 + 1.55, z, 0.48, 3.0, 0.48, yaw);
+      }
     }
   }
 }
@@ -367,9 +390,10 @@ function buildLibrary(b, yAt, parts, acc) {
   const edges = edgesOf(ring);
   stackShell({ ...parts, walls }, ring, y0, split, spec, acc, {
     parapet: 0.2,
-    cornice: 0.55,
-    cornicePush: 1.15,
-    basePush: 0.32,
+    cornice: 0.72,
+    cornicePush: 1.35,
+    basePush: 0.4,
+    baseH: 1.55,
     piers: true,
     quoins: true,
   });
@@ -377,11 +401,17 @@ function buildLibrary(b, yAt, parts, acc) {
   stackShell({ ...parts, walls }, upper, split, y0 + b.h, spec, acc, {
     baseH: 0.15,
     parapet: 0.7,
-    cornice: 0.42,
-    cornicePush: 0.7,
+    cornice: 0.55,
+    cornicePush: 0.85,
     quoins: true,
+    piers: true,
   });
   capRoof(parts.membrane, upper, y0 + b.h + 0.05, -0.85);
+  // Roof grit + low mechanical bar so the stepped limestone mass is not a bare slab.
+  {
+    const [cx, cz] = ringCentroid(upper);
+    addBox(parts.mech, cx, y0 + b.h + 1.05, cz, 10, 1.5, 4.5, 0.15);
+  }
   let south = edges[0];
   for (const edge of edges) {
     if ((edge.az + edge.bz) / 2 > (south.az + south.bz) / 2) south = edge;
@@ -446,9 +476,10 @@ function buildChurch(b, yAt, parts, acc) {
   stackShell({ ...parts, walls }, ring, y0, y0 + nave, spec, acc, {
     pitched: true,
     belts: false,
-    baseH: 1.35,
-    basePush: 0.32,
+    baseH: 1.55,
+    basePush: 0.4,
     quoins: true,
+    piers: true,
   });
   const frame = orientedFrame(ring);
   const overhang = 1.15;
