@@ -41,15 +41,18 @@ function addSlabs(group, items, yAt, material, lift, skip) {
   addMesh(group, mergeParts(geos), material);
 }
 
-export function buildCampus(data, yAt, materials) {
+export function buildCampus(data, yAt, materials, quality = {}) {
   const group = new THREE.Group();
   group.name = 'campus';
 
-  const ground = buildGround(data, yAt);
+  const ground = buildGround(data, yAt, quality);
   group.add(ground.mesh);
   if (ground.tufts) group.add(ground.tufts);
 
+  const waterMeshes = [];
+  const before = group.children.length;
   addSlabs(group, data.water, yAt, materials.water, 0.06);
+  for (let i = before; i < group.children.length; i++) waterMeshes.push(group.children[i]);
   addSlabs(group, data.plazas, yAt, materials.concrete, 0.05);
   addSlabs(group, data.pitches, yAt, materials.pitch, 0.1, (pitch) => pitchInsideStadium(pitch, data.stadium));
 
@@ -59,12 +62,19 @@ export function buildCampus(data, yAt, materials) {
   const structures = buildStructures(data, yAt, materials);
   group.add(structures.group);
 
-  const life = buildLife(data, yAt, materials);
+  const life = buildLife(data, yAt, materials, quality);
   group.add(life.group);
 
   return {
     group,
     blockers: structures.blockers,
-    update: (dt, night) => life.update(dt, night),
+    update: (dt, night) => {
+      life.update(dt, night);
+      if (materials.water?.normalMap) {
+        materials.water.normalMap.offset.x = (materials.water.normalMap.offset.x + dt * 0.03) % 1;
+        materials.water.normalMap.offset.y = (materials.water.normalMap.offset.y + dt * 0.02) % 1;
+      }
+      void waterMeshes;
+    },
   };
 }

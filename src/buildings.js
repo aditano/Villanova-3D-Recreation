@@ -16,8 +16,8 @@ import {
 } from './meshlib.js';
 import { FAMILIES } from './textures.js';
 
-const SHADE_LOW = [0.76, 0.74, 0.7];
-const SHADE_HIGH = [1, 0.99, 0.97];
+const SHADE_LOW = [0.68, 0.66, 0.62];
+const SHADE_HIGH = [1.02, 1.0, 0.98];
 const NAVY = new THREE.Color(0x00205b);
 const SEAT_WHITE = new THREE.Color(0xf4f4f0);
 
@@ -323,8 +323,12 @@ function buildStock(b, yAt, parts, acc, kind) {
   const rectangular = footprintArea > frame.length * frame.width * 0.62;
   const pitched =
     rectangular &&
-    (kind === 'gothic' || kind === 'house' || kind === 'dorm' || (kind === 'block' && b.h < 11 && frame.width < 22));
-  const rise = pitched ? Math.min(5.2, Math.max(2.2, frame.width * 0.26)) : 0;
+    (kind === 'gothic' ||
+      kind === 'house' ||
+      kind === 'dorm' ||
+      (kind === 'hall' && b.h < 14 && frame.width < 20 && frame.length < 42) ||
+      (kind === 'block' && b.h < 11 && frame.width < 22));
+  const rise = pitched ? Math.min(5.4, Math.max(2.2, frame.width * 0.28)) : 0;
   const eave = y0 + (pitched ? Math.max(4.2, b.h - rise) : b.h);
   const walls = parts.walls[fam];
   const shell = stackShell({ ...parts, walls }, ring, y0, eave, spec, acc, {

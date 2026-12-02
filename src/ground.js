@@ -42,7 +42,7 @@ function grassMaps() {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#d7e6c8';
+  ctx.fillStyle = '#c5d4b0';
   ctx.fillRect(0, 0, size, size);
   const blot = (count, minR, maxR, alpha) => {
     for (let i = 0; i < count; i++) {
@@ -50,18 +50,19 @@ function grassMaps() {
       const y = Math.random() * size;
       const rx = minR + Math.random() * (maxR - minR);
       const ry = rx * (0.55 + Math.random() * 0.9);
-      const g = 120 + Math.floor(Math.random() * 110);
-      const r = 50 + Math.floor(Math.random() * 70);
-      const b = 40 + Math.floor(Math.random() * 40);
+      const g = 95 + Math.floor(Math.random() * 85);
+      const r = 42 + Math.floor(Math.random() * 55);
+      const b = 32 + Math.floor(Math.random() * 36);
       ctx.fillStyle = `rgba(${r},${g},${b},${alpha * (0.55 + Math.random() * 0.45)})`;
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
   };
-  blot(28, 90, 220, 0.35);
-  blot(80, 28, 80, 0.4);
-  blot(220, 8, 24, 0.45);
+  blot(34, 90, 220, 0.32);
+  blot(90, 28, 80, 0.38);
+  blot(260, 6, 22, 0.42);
+  blot(120, 3, 10, 0.28);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
@@ -278,11 +279,11 @@ export function buildWearMap(data) {
         if (inside) {
           pixels[i + 3] = 255;
           pixels[i + 2] = Math.max(pixels[i + 2], 40);
-        } else if (dist < 10) {
-          const ao = Math.round(Math.pow(1 - dist / 10, 1.35) * 245);
+        }         else if (dist < 14) {
+          const ao = Math.round(Math.pow(1 - dist / 14, 1.45) * 255);
           pixels[i + 2] = Math.max(pixels[i + 2], ao);
-          if (dist < 2.8) pixels[i + 1] = Math.max(pixels[i + 1], Math.round((1 - dist / 2.8) * 140));
-          if (dist < 1.4) pixels[i + 3] = Math.max(pixels[i + 3], 200);
+          if (dist < 3.2) pixels[i + 1] = Math.max(pixels[i + 1], Math.round((1 - dist / 3.2) * 165));
+          if (dist < 1.6) pixels[i + 3] = Math.max(pixels[i + 3], 220);
         }
       }
     }
@@ -333,7 +334,7 @@ function biomeColor(kind) {
   return [1, 1, 0.9];
 }
 
-export function buildGround(data, yAt) {
+export function buildGround(data, yAt, opts = {}) {
   const wear = buildWearMap(data);
   const { minX, minZ, step, cols, rows } = data.terrain;
   const fine = 4;
@@ -358,28 +359,28 @@ export function buildGround(data, yAt) {
       const mid = noise2(x * 0.12, z * 0.11);
       const fine = noise2(x * 0.33, z * 0.29);
       let tint = [
-        0.7 + broad * 0.28 + patch * 0.16,
-        0.84 + mid * 0.2 + fine * 0.1,
-        0.58 + (1 - broad) * 0.16,
+        0.62 + broad * 0.22 + patch * 0.14,
+        0.74 + mid * 0.18 + fine * 0.1,
+        0.5 + (1 - broad) * 0.14,
       ];
       let inGreen = false;
       for (const layer of layers) {
         if (!pointInPoly(x, z, layer.f)) continue;
         inGreen = true;
-        if (layer.kind === 'wood') tint = [0.58, 0.74, 0.55];
-        else if (layer.kind === 'garden') tint = [0.95, 1.08, 0.86];
-        else tint = [0.78 + broad * 0.22 + patch * 0.12, 0.98 + mid * 0.14, 0.7 + (1 - patch) * 0.1];
+        if (layer.kind === 'wood') tint = [0.52, 0.66, 0.48];
+        else if (layer.kind === 'garden') tint = [0.86, 0.98, 0.78];
+        else tint = [0.7 + broad * 0.18 + patch * 0.1, 0.88 + mid * 0.12, 0.62 + (1 - patch) * 0.1];
       }
       if (!inGreen) {
-        tint[0] *= 0.88;
-        tint[1] *= 0.8;
-        tint[2] *= 0.68;
+        tint[0] *= 0.84;
+        tint[1] *= 0.76;
+        tint[2] *= 0.64;
       }
       const dirt = Math.min(1, wearS.path * (1 - wearS.pavement * 0.8));
-      tint[0] = tint[0] * (1 - dirt) + 1.08 * dirt;
-      tint[1] = tint[1] * (1 - dirt) + 0.7 * dirt;
-      tint[2] = tint[2] * (1 - dirt) + 0.38 * dirt;
-      const shade = 1 - wearS.ao * 0.68;
+      tint[0] = tint[0] * (1 - dirt) + 1.02 * dirt;
+      tint[1] = tint[1] * (1 - dirt) + 0.68 * dirt;
+      tint[2] = tint[2] * (1 - dirt) + 0.36 * dirt;
+      const shade = 1 - wearS.ao * 0.78;
       tint[0] *= shade;
       tint[1] *= shade;
       tint[2] *= shade;
@@ -421,24 +422,24 @@ export function buildGround(data, yAt) {
 
   const maps = grassMaps();
   const material = new THREE.MeshStandardMaterial({
-    color: 0x2f8a32,
+    color: 0x3a7a38,
     map: maps.map,
     normalMap: maps.normalMap,
-    roughness: 1,
+    roughness: 0.95,
     metalness: 0,
-    envMapIntensity: 0,
+    envMapIntensity: 0.08,
     vertexColors: true,
   });
-  material.normalScale = new THREE.Vector2(1.25, 1.25);
+  material.normalScale = new THREE.Vector2(1.35, 1.35);
 
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  const tufts = buildTufts(data, yAt, wear);
+  const tufts = buildTufts(data, yAt, wear, opts);
   return { mesh, wear, tufts };
 }
 
-function buildTufts(data, yAt, wear) {
+function buildTufts(data, yAt, wear, opts = {}) {
   const buildings = data.buildings || [];
   const pads = [];
   for (const b of buildings) {
@@ -467,24 +468,27 @@ function buildTufts(data, yAt, wear) {
   const maxX = 260;
   const minZ = -40;
   const maxZ = 240;
-  const step = 2.55;
-  for (let x = minX; x <= maxX && items.length < 3800; x += step) {
-    for (let z = minZ; z <= maxZ && items.length < 3800; z += step) {
+  const step = opts.tuftStep ?? 2.55;
+  const tuftCap = opts.tuftCap ?? 3800;
+  for (let x = minX; x <= maxX && items.length < tuftCap; x += step) {
+    for (let z = minZ; z <= maxZ && items.length < tuftCap; z += step) {
       const jx = x + (hash2(x, z) - 0.5) * step * 0.85;
       const jz = z + (hash2(z + 4, x) - 0.5) * step * 0.85;
       if (Math.abs(jx) < 15 && jz > -8 && jz < 76) continue;
       const wearS = sampleWear(wear, jx, jz);
       if (wearS.pavement > 0.32 || wearS.flat > 0.5 || wearS.path > 0.5) continue;
       if (blocked(jx, jz)) continue;
-      const h = 0.42 + hash2(jx + 1.7, jz) * 0.48;
+      const variety = hash2(jx + 3.1, jz + 1.7);
+      const h = 0.34 + variety * 0.62;
       items.push({
         x: jx,
         y: yAt(jx, jz) + 0.02,
         z: jz,
-        sx: 0.75 + hash2(jz, jx) * 0.45,
+        sx: 0.65 + hash2(jz, jx) * 0.55,
         sy: h,
         sz: 1,
         yaw: hash2(jx, jz + 2) * Math.PI,
+        tint: variety,
       });
     }
   }
@@ -494,19 +498,19 @@ function buildTufts(data, yAt, wear) {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    const k = 0.45 + y * 0.85;
-    colors.push(0.72 * k, k, 0.48 * k);
+    const k = 0.42 + y * 0.9;
+    colors.push(0.62 * k, k, 0.4 * k);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const mat = new THREE.MeshStandardMaterial({
     map: grassCardTexture(),
-    color: 0x3c9a3c,
-    roughness: 1,
+    color: 0x3d8a3a,
+    roughness: 0.95,
     metalness: 0,
     alphaTest: 0.35,
     side: THREE.DoubleSide,
     vertexColors: true,
-    envMapIntensity: 0,
+    envMapIntensity: 0.05,
   });
   const group = new THREE.Group();
   group.name = 'tufts';
@@ -518,6 +522,10 @@ function buildTufts(data, yAt, wear) {
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
+    const c = new THREE.Color();
+    if (mesh.instanceColor === null) {
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, items.length) * 3), 3);
+    }
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       p.set(it.x, it.y, it.z);
@@ -525,8 +533,12 @@ function buildTufts(data, yAt, wear) {
       s.set(it.sx, it.sy, it.sz);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
+      const warm = it.tint > 0.55;
+      c.setRGB(warm ? 0.95 : 0.78, warm ? 1.05 : 1.0, warm ? 0.72 : 0.85);
+      mesh.setColorAt(i, c);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     group.add(mesh);

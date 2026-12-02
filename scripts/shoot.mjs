@@ -139,6 +139,7 @@ async function shoot(token) {
     url.searchParams.set('view', name);
     url.searchParams.set('clean', '1');
     url.searchParams.set('hour', hour);
+    if (process.env.SHOT_QUALITY) url.searchParams.set('quality', process.env.SHOT_QUALITY);
     await call('Page.navigate', { url: url.toString() });
     const started = Date.now();
     let ready = false;
