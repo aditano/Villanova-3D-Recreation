@@ -40,7 +40,7 @@ Campus geometry lives in `public/data/villanova.json`.
 
 - **Frame:** local metres, **+X east, +Y up, +Z south**. The origin is the OSM center of St. Thomas of Villanova Church.
 - **Extent:** roughly Lancaster Avenue on the south, Ithan Avenue and west campus, north toward Dundale, and east through Garey Hall and the Charles Widger School of Law. Rosemont College, just east of the law school, is outside the extract.
-- **Buildings:** `building:levels` or `height` when OSM has them (a small minority). Otherwise a campus default — about 3.5 m a storey, with a few named halls given a typical height. The church’s tagged height is the spire tip; the nave and roof are lower. The pavilion’s tagged eave stays, and the barrel roof rises above it.
+- **Buildings:** `building:levels` or `height` when OSM has them (a small minority). Otherwise a campus default — about 3.5 m a storey, with a few named halls given a typical height. The church’s tagged height is the spire tip; the nave and roof are lower. The pavilion’s tagged eave stays, and the hypar roof rises above it.
 - **Terrain:** an 8 m grid sampled from AWS Terrarium tiles (Mapzen RGB encoding of a USGS 3DEP composite), stored relative to ground level at the church. The visible lawn subdivides that grid and shades it. It is not a survey.
 - **Neighbors in frame:** Agnes Irwin School, Stoneleigh, and nearby houses fall inside the box and are drawn as ordinary OSM footprints. They are not Villanova buildings.
 
