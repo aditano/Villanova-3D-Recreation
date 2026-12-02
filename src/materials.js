@@ -41,12 +41,12 @@ export function createMaterials(textures) {
   }
 
   const glass = new THREE.MeshStandardMaterial({
-    color: 0x102833,
-    roughness: 0.22,
-    metalness: 0.42,
+    color: 0x143040,
+    roughness: 0.16,
+    metalness: 0.55,
     emissive: 0xffc98a,
     emissiveIntensity: 0.02,
-    envMapIntensity: 1.05,
+    envMapIntensity: 1.35,
   });
   facadeList.push(glass);
 
@@ -55,8 +55,8 @@ export function createMaterials(textures) {
     facadeList,
     glass,
     trim: std(textures.trim, { vertexColors: false, roughness: 1, metalness: 1, normalScale: 1.15, envMapIntensity: 0.12 }),
-    roof: std(textures.membrane, { side: THREE.DoubleSide, envMapIntensity: 0.2 }),
-    slate: std(textures.slate, { side: THREE.DoubleSide, envMapIntensity: 0.25 }),
+    roof: std(textures.membrane, { side: THREE.DoubleSide, envMapIntensity: 0.28, normalScale: 1.35 }),
+    slate: std(textures.slate, { side: THREE.DoubleSide, envMapIntensity: 0.32, normalScale: 1.55 }),
     asphalt: std(textures.asphalt, {
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -69,7 +69,7 @@ export function createMaterials(textures) {
       polygonOffsetFactor: -0.5,
       polygonOffsetUnits: -1,
     }),
-    gravel: std(textures.gravel),
+    gravel: std(textures.gravel, { normalScale: 1.6, envMapIntensity: 0.1 }),
     curb: new THREE.MeshStandardMaterial({ color: 0xd5d0c6, roughness: 0.78, metalness: 0.02 }),
     paint: new THREE.MeshStandardMaterial({
       color: 0xf4f4f0,
@@ -107,8 +107,9 @@ export function createMaterials(textures) {
     }),
     seat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, vertexColors: true }),
     fascia: new THREE.MeshStandardMaterial({ color: 0x10243f, roughness: 0.7, metalness: 0.08 }),
-    tree: new THREE.MeshStandardMaterial({ color: 0x2c6e34, roughness: 0.82, metalness: 0.0 }),
-    treeDark: new THREE.MeshStandardMaterial({ color: 0x1d5226, roughness: 0.86, metalness: 0.0 }),
+    tree: new THREE.MeshStandardMaterial({ color: 0x2f7340, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.08 }),
+    treeDark: new THREE.MeshStandardMaterial({ color: 0x1a4a28, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.05 }),
+    treeOlive: new THREE.MeshStandardMaterial({ color: 0x4a6e38, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.06 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.92, metalness: 0.0 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xc48b62, roughness: 0.7 }),
     spire: std(textures.trim, { envMapIntensity: 0.3, side: THREE.DoubleSide }),

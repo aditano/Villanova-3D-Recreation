@@ -317,19 +317,25 @@ export function buildLife(data, yAt, materials) {
   const pushTree = (x, z, height) => {
     if (trees.length >= treeCap || !openGround(x, z)) return;
     const groundY = yAt(x, z);
-    const trunk = height * 0.42;
-    const radius = height * 0.36;
+    const kindRoll = hash01(x + 2.1, z + 0.7);
+    const kind = kindRoll > 0.72 ? 'cone' : kindRoll > 0.38 ? 'round' : 'oval';
+    const trunk = height * (kind === 'cone' ? 0.28 : 0.42);
+    const radius = height * (kind === 'cone' ? 0.28 : 0.36);
+    const lean = (hash01(z, x) - 0.5) * 0.12;
     trees.push({
       x,
       z,
-      canopyY: groundY + trunk + radius * 0.28,
+      canopyY: groundY + trunk + radius * (kind === 'cone' ? 0.55 : 0.28),
       trunkY: groundY + trunk * 0.5,
-      sx: radius * (0.82 + hash01(x, z) * 0.36),
-      sy: radius * 0.78,
-      sz: radius * (0.8 + hash01(z, x) * 0.34),
+      sx: radius * (kind === 'oval' ? 0.95 + hash01(x, z) * 0.4 : 0.78 + hash01(x, z) * 0.3),
+      sy: radius * (kind === 'cone' ? 1.35 : kind === 'oval' ? 0.62 : 0.82),
+      sz: radius * (kind === 'oval' ? 0.7 + hash01(z, x) * 0.28 : 0.78 + hash01(z, x) * 0.3),
       trunkH: trunk,
-      dark: hash01(x + 1.3, z) > 0.48,
+      trunkLean: lean,
+      kind,
+      tint: hash01(x + 1.3, z) > 0.62 ? 'olive' : hash01(x + 1.3, z) > 0.32 ? 'dark' : 'light',
       yaw: hash01(z, x + 4) * Math.PI,
+      dual: kind === 'round' && hash01(x * 0.3, z) > 0.55,
     });
   };
   const pushShrub = (x, z) => {
@@ -416,11 +422,21 @@ export function buildLife(data, yAt, materials) {
     const r = 50 + hash01(i, 5) * 10;
     pushTree(quadLm.x + Math.cos(a) * r, quadLm.z + Math.sin(a) * r, 10 + hash01(i, quadLm.x) * 2.4);
   }
-  const canopy = new THREE.SphereGeometry(1, 7, 5);
-  const darkTrees = trees.filter((t) => t.dark);
-  const lightTrees = trees.filter((t) => !t.dark);
-  const addCanopy = (list, mat) => {
-    const mesh = new THREE.InstancedMesh(canopy, mat, Math.max(1, list.length));
+  const sphereCanopy = new THREE.SphereGeometry(1, 7, 5);
+  const coneCanopy = new THREE.ConeGeometry(1, 2, 7);
+  coneCanopy.translate(0, 1, 0);
+  const byTint = {
+    light: trees.filter((t) => t.tint === 'light'),
+    dark: trees.filter((t) => t.tint === 'dark'),
+    olive: trees.filter((t) => t.tint === 'olive'),
+  };
+  const tintMat = {
+    light: materials.tree,
+    dark: materials.treeDark,
+    olive: materials.treeOlive || materials.treeDark,
+  };
+  const addCanopy = (list, mat, geo) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
     mesh.count = list.length;
     if (list.length) {
       placeInstances(
@@ -432,15 +448,47 @@ export function buildLife(data, yAt, materials) {
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  addCanopy(lightTrees, materials.tree);
-  addCanopy(darkTrees, materials.treeDark);
+  for (const tint of ['light', 'dark', 'olive']) {
+    const list = byTint[tint];
+    addCanopy(
+      list.filter((t) => t.kind !== 'cone'),
+      tintMat[tint],
+      sphereCanopy,
+    );
+    addCanopy(
+      list.filter((t) => t.kind === 'cone'),
+      tintMat[tint],
+      coneCanopy,
+    );
+  }
+  const duals = trees.filter((t) => t.dual);
+  if (duals.length) {
+    addCanopy(
+      duals.map((t) => ({
+        ...t,
+        canopyY: t.canopyY + t.sy * 0.55,
+        sx: t.sx * 0.72,
+        sy: t.sy * 0.7,
+        sz: t.sz * 0.72,
+      })),
+      materials.treeDark,
+      sphereCanopy,
+    );
+  }
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 6);
   const trunks = new THREE.InstancedMesh(trunkGeo, materials.trunk, Math.max(1, trees.length));
   trunks.count = trees.length;
   if (trees.length) {
     placeInstances(
       trunks,
-      trees.map((t) => ({ x: t.x, y: t.trunkY, z: t.z, sx: 1, sy: t.trunkH, sz: 1 })),
+      trees.map((t) => ({
+        x: t.x + t.trunkLean,
+        y: t.trunkY,
+        z: t.z,
+        sx: t.kind === 'cone' ? 0.85 : 1,
+        sy: t.trunkH,
+        sz: t.kind === 'cone' ? 0.85 : 1,
+      })),
     );
   }
   trunks.castShadow = false;

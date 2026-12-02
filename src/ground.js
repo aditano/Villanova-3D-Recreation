@@ -42,7 +42,7 @@ function grassMaps() {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#d7e6c8';
+  ctx.fillStyle = '#b9c9a4';
   ctx.fillRect(0, 0, size, size);
   const blot = (count, minR, maxR, alpha) => {
     for (let i = 0; i < count; i++) {
@@ -50,18 +50,18 @@ function grassMaps() {
       const y = Math.random() * size;
       const rx = minR + Math.random() * (maxR - minR);
       const ry = rx * (0.55 + Math.random() * 0.9);
-      const g = 120 + Math.floor(Math.random() * 110);
-      const r = 50 + Math.floor(Math.random() * 70);
-      const b = 40 + Math.floor(Math.random() * 40);
+      const g = 95 + Math.floor(Math.random() * 90);
+      const r = 48 + Math.floor(Math.random() * 55);
+      const b = 36 + Math.floor(Math.random() * 32);
       ctx.fillStyle = `rgba(${r},${g},${b},${alpha * (0.55 + Math.random() * 0.45)})`;
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
   };
-  blot(28, 90, 220, 0.35);
-  blot(80, 28, 80, 0.4);
-  blot(220, 8, 24, 0.45);
+  blot(34, 80, 210, 0.32);
+  blot(95, 22, 72, 0.38);
+  blot(260, 6, 20, 0.42);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
@@ -376,9 +376,10 @@ export function buildGround(data, yAt) {
         tint[2] *= 0.68;
       }
       const dirt = Math.min(1, wearS.path * (1 - wearS.pavement * 0.8));
-      tint[0] = tint[0] * (1 - dirt) + 1.08 * dirt;
-      tint[1] = tint[1] * (1 - dirt) + 0.7 * dirt;
-      tint[2] = tint[2] * (1 - dirt) + 0.38 * dirt;
+      const grit = noise2(x * 0.55, z * 0.5);
+      tint[0] = tint[0] * (1 - dirt) + (0.72 + grit * 0.22) * dirt;
+      tint[1] = tint[1] * (1 - dirt) + (0.58 + grit * 0.12) * dirt;
+      tint[2] = tint[2] * (1 - dirt) + (0.36 + grit * 0.08) * dirt;
       const shade = 1 - wearS.ao * 0.68;
       tint[0] *= shade;
       tint[1] *= shade;
@@ -421,15 +422,15 @@ export function buildGround(data, yAt) {
 
   const maps = grassMaps();
   const material = new THREE.MeshStandardMaterial({
-    color: 0x2f8a32,
+    color: 0x3a7a3c,
     map: maps.map,
     normalMap: maps.normalMap,
-    roughness: 1,
+    roughness: 0.96,
     metalness: 0,
-    envMapIntensity: 0,
+    envMapIntensity: 0.04,
     vertexColors: true,
   });
-  material.normalScale = new THREE.Vector2(1.25, 1.25);
+  material.normalScale = new THREE.Vector2(1.55, 1.55);
 
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
