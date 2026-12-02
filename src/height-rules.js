@@ -120,13 +120,17 @@ export const MASSING = {
   'Falvey Memorial Library': { kind: 'library' },
   'Old Falvey Hall': { kind: 'library' },
   'Charles Widger School of Law': { kind: 'law', family: 'glass' },
-  'Mendel Hall': { kind: 'hall' },
+  // Mendel / Tolentine / Garey / Alumni read as stone gothic halls on campus;
+  // OSM footprints lack roof:shape, so massing is authored from public campus form.
+  'Mendel Hall': { kind: 'gothic', family: 'stone' },
   'Bartley Hall': { kind: 'hall' },
   'Connelly Center': { kind: 'center' },
-  'Tolentine Hall': { kind: 'gothic' },
+  'Tolentine Hall': { kind: 'gothic', family: 'limestone' },
   'Garey Hall': { kind: 'gothic' },
   'Alumni Hall': { kind: 'gothic' },
   'Corr Hall': { kind: 'gothic' },
+  'Dougherty Hall': { kind: 'hall' },
+  'Vasey Hall': { kind: 'hall' },
   'Saint Thomas of Villanova Monastery': { kind: 'gothic' },
   'Augustinian Province of Saint Thomas of Villanova': { kind: 'gothic' },
 };

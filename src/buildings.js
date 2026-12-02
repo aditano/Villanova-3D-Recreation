@@ -59,7 +59,8 @@ const FAMILY_ALIAS = {
 function familyName(b, kind) {
   const mass = massingFor(b.n);
   if (mass?.family && FAMILIES[mass.family]) return mass.family;
-  if (kind === 'church' || kind === 'gothic' || kind === 'library') return 'limestone';
+  if (kind === 'church' || kind === 'library') return 'limestone';
+  if (kind === 'gothic') return b.fam === 'stone' || b.fam === 'brick' ? FAMILY_ALIAS[b.fam] || b.fam : 'limestone';
   if (kind === 'pavilion' || kind === 'arena') return 'arena';
   if (kind === 'station') return 'station';
   if (kind === 'garage') return 'concrete';
@@ -320,11 +321,19 @@ function buildStock(b, yAt, parts, acc, kind) {
   const y0 = footprintBase(b.f, yAt);
   const frame = orientedFrame(ring);
   const footprintArea = Math.abs(shapeAreaXZ(ring));
-  const rectangular = footprintArea > frame.length * frame.width * 0.62;
+  const fill = footprintArea / Math.max(1, frame.length * frame.width);
+  // Simple blocks pitch; L/U plans stay membrane so a gable does not float off the wings.
+  const rectangular = fill > (kind === 'gothic' || kind === 'hall' ? 0.84 : 0.62);
   const pitched =
     rectangular &&
-    (kind === 'gothic' || kind === 'house' || kind === 'dorm' || (kind === 'block' && b.h < 11 && frame.width < 22));
-  const rise = pitched ? Math.min(5.2, Math.max(2.2, frame.width * 0.26)) : 0;
+    (kind === 'gothic' ||
+      kind === 'hall' ||
+      kind === 'house' ||
+      kind === 'dorm' ||
+      (kind === 'block' && b.h < 11 && frame.width < 22));
+  const rise = pitched
+    ? Math.min(kind === 'gothic' || kind === 'hall' ? 6.2 : 5.2, Math.max(2.2, frame.width * (kind === 'gothic' ? 0.3 : 0.26)))
+    : 0;
   const eave = y0 + (pitched ? Math.max(4.2, b.h - rise) : b.h);
   const walls = parts.walls[fam];
   const shell = stackShell({ ...parts, walls }, ring, y0, eave, spec, acc, {

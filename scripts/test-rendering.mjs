@@ -69,17 +69,24 @@ function buildAt(building, y0) {
   return buildStructures({ buildings: [building] }, () => y0, stubMaterials());
 }
 
+// L-plan stays on a membrane roof so a gable does not float off the wings.
 const hall = {
   n: 'Sample Hall',
   h: 14,
   fam: 'stone',
-  f: [[0, 0], [28, 0], [28, 12], [0, 12], [0, 0]],
+  f: [[0, 0], [28, 0], [28, 12], [14, 12], [14, 22], [0, 22], [0, 0]],
 };
 const house = {
   n: 'Sample House',
   h: 6,
   fam: 'stone',
   f: [[0, 0], [20, 0], [20, 10], [0, 10], [0, 0]],
+};
+const gothic = {
+  n: 'Mendel Hall',
+  h: 18,
+  fam: 'stone',
+  f: [[0, 0], [32, 0], [32, 14], [0, 14], [0, 0]],
 };
 
 for (const y0 of [14, 0, -11]) {
@@ -108,6 +115,12 @@ for (const y0 of [14, 0, -11]) {
   );
   assert.ok(slateY.max > slateY.min + 1, 'pitched roof has a rise');
   assert.ok(shaft.min > y0 && shaft.min < y0 + 3, `pitched walls spring from terrain ${y0}, got ${shaft.min}`);
+
+  const landmark = buildAt(gothic, y0);
+  const landmarkSlate = landmark.group.getObjectByName('roof-slate');
+  assert.ok(landmarkSlate, `Mendel pitched slate at ${y0}`);
+  const mendelY = yExtent(landmarkSlate.geometry);
+  assert.ok(mendelY.max > mendelY.min + 1.5, 'Mendel gothic roof has rise');
 }
 
 function signedOutward(x, z, edges) {
