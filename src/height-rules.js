@@ -12,7 +12,8 @@ export const PARAPET = 1.2;
 
 /** @type {{ match: RegExp, h?: number, nave?: number, spire?: number, fam?: string, overrideOsm?: boolean, why?: string }[]} */
 export const HEIGHT_RULES = [
-  { match: /^st\. thomas of villanova church$/, nave: 16.5, spire: 30.06, fam: 'gothic' },
+  // Twin spires ~137 ft (42 m) per public descriptions (Wikipedia / parish history).
+  { match: /^st\. thomas of villanova church$/, nave: 16.5, spire: 42, fam: 'gothic' },
   {
     match: /^finneran pavilion$/,
     h: 24,
@@ -75,11 +76,12 @@ export function resolveBuilding(building) {
   let spire = 0;
 
   if (rule?.nave) {
-    const tip = building.spire || (tagged ? building.h : rule.spire);
-    spire = round(Math.max(tip || rule.spire, rule.nave + 10));
+    // OSM often stores one tip height that understates twin steeples; prefer the authored rule.
+    const tip = building.spire || rule.spire || (tagged ? building.h : 0);
+    spire = round(Math.max(tip || 0, rule.nave + 10));
     h = rule.nave;
     fam = rule.fam || fam;
-    hs = building.spire ? (building.hs || 'authored') : tagged ? 'height' : 'authored';
+    hs = 'authored';
   } else if (rule?.overrideOsm) {
     h = rule.h;
     fam = rule.fam || fam;
@@ -114,8 +116,8 @@ export function resolveBuilding(building) {
  * Heights still come from resolveBuilding. These only pick a massing kind.
  */
 export const MASSING = {
-  'St. Thomas of Villanova Church': { kind: 'church', tip: 34, nave: 16.5, clerestory: 21 },
-  'Finneran Pavilion': { kind: 'pavilion', arch: 7.4 },
+  'St. Thomas of Villanova Church': { kind: 'church', tip: 42, nave: 16.5, clerestory: 21, tower: 19.2 },
+  'Finneran Pavilion': { kind: 'pavilion', arch: 8.2, hypar: true },
   'Villanova Station': { kind: 'station' },
   'Falvey Memorial Library': { kind: 'library' },
   'Old Falvey Hall': { kind: 'library' },

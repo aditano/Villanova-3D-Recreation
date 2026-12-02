@@ -75,6 +75,13 @@ const hall = {
   fam: 'stone',
   f: [[0, 0], [28, 0], [28, 12], [0, 12], [0, 0]],
 };
+const flatWing = {
+  n: 'Sample Wing',
+  h: 14,
+  fam: 'stone',
+  // L-footprint stays membrane so a gable does not float off the wing.
+  f: [[0, 0], [30, 0], [30, 10], [12, 10], [12, 22], [0, 22], [0, 0]],
+};
 const house = {
   n: 'Sample House',
   h: 6,
@@ -83,7 +90,7 @@ const house = {
 };
 
 for (const y0 of [14, 0, -11]) {
-  const flat = buildAt(hall, y0);
+  const flat = buildAt(flatWing, y0);
   const walls = flat.group.getObjectByName('walls:stone');
   const roof = flat.group.getObjectByName('roof-membrane');
   assert.ok(walls && roof, `flat parts at ${y0}`);
@@ -95,6 +102,18 @@ for (const y0 of [14, 0, -11]) {
   );
   assert.ok(wallY.max > y0 + 10, `flat walls reach the roof at y0=${y0}: ${wallY.max}`);
   assert.ok(Math.abs(roofY.max - roofY.min) < 0.05, 'flat roof is level');
+
+  const pitchedHall = buildAt(hall, y0);
+  const hallWalls = pitchedHall.group.getObjectByName('walls:stone');
+  const hallSlate = pitchedHall.group.getObjectByName('roof-slate');
+  assert.ok(hallWalls && hallSlate, `hall pitched parts at ${y0}`);
+  const hallShaft = yExtent(hallWalls.geometry, { verticalOnly: true });
+  const hallSlateY = yExtent(hallSlate.geometry);
+  assert.ok(
+    Math.abs(hallShaft.max - hallSlateY.min) < 0.15,
+    `hall eaves y0=${y0} shaft ${hallShaft.max.toFixed(2)} eave ${hallSlateY.min.toFixed(2)}`,
+  );
+  assert.ok(hallSlateY.max > hallSlateY.min + 1, 'hall pitched roof has a rise');
 
   const pitched = buildAt(house, y0);
   const pitchedWalls = pitched.group.getObjectByName('walls:stone');

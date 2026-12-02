@@ -207,18 +207,37 @@ function paintFacade(spec, seed) {
     r.fillRect(0, 0, w, h);
   }
 
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 42; i++) {
     const sx = rand() * w;
     const sy = rand() * h;
-    const rad = 10 + rand() * 36;
+    const rad = 8 + rand() * 40;
     const wash = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
-    wash.addColorStop(0, 'rgba(40,30,20,0.08)');
+    const cool = rand() > 0.55;
+    wash.addColorStop(0, cool ? 'rgba(55,62,70,0.1)' : 'rgba(48,34,22,0.11)');
     wash.addColorStop(1, 'rgba(40,30,20,0)');
     g.fillStyle = wash;
     g.fillRect(sx - rad, sy - rad, rad * 2, rad * 2);
   }
+  // Soft vertical wash so long walls are not one flat tone at aerial distance.
+  const grade = g.createLinearGradient(0, 0, 0, h);
+  grade.addColorStop(0, 'rgba(255,252,245,0.07)');
+  grade.addColorStop(0.55, 'rgba(0,0,0,0)');
+  grade.addColorStop(1, 'rgba(30,24,18,0.08)');
+  g.fillStyle = grade;
+  g.fillRect(0, 0, w, h);
 
-  const normal = heightToNormal(hgt, w, h, spec.wall === 'curtain' ? 1.6 : spec.wall === 'brick' ? 4.6 : 3.6);
+  if (spec.wall !== 'rib' && spec.wall !== 'curtain') {
+    for (let i = 0; i < 18; i++) {
+      const wx = 18 + rand() * (w - 36);
+      const wy = 24 + rand() * (h * 0.72);
+      const ww = 10 + rand() * 14;
+      const wh = 14 + rand() * 18;
+      e.fillStyle = `rgba(${200 + rand() * 40 | 0},${170 + rand() * 40 | 0},${110 + rand() * 40 | 0},${0.35 + rand() * 0.4})`;
+      e.fillRect(wx, wy, ww, wh);
+    }
+  }
+
+  const normal = heightToNormal(hgt, w, h, spec.wall === 'curtain' ? 1.6 : spec.wall === 'brick' ? 5.2 : 4.1);
   return {
     map: canvasTexture(color),
     normalMap: canvasTexture(normal, { color: false }),
@@ -395,26 +414,41 @@ function paintConcrete() {
 }
 
 function paintGravel() {
-  const w = 128;
-  const h = 128;
+  const w = 256;
+  const h = 256;
   const rand = rng(4);
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const g = c.getContext('2d');
+  const hgt = new Float32Array(w * h);
   g.fillStyle = '#6d6558';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 700; i++) {
-    g.fillStyle = rand() > 0.5 ? '#8a8172' : '#4e493f';
-    g.fillRect(rand() * w, rand() * h, 2, 2);
+  hgt.fill(0.45);
+  for (let i = 0; i < 2200; i++) {
+    const x = Math.floor(rand() * w);
+    const y = Math.floor(rand() * h);
+    const tone = rand();
+    g.fillStyle = tone > 0.62 ? '#958a78' : tone > 0.28 ? '#5a5348' : '#7a7163';
+    const s = tone > 0.8 ? 3 : 2;
+    g.fillRect(x, y, s, s);
+    hgt[y * w + x] = 0.3 + tone * 0.55;
+  }
+  for (let i = 0; i < 12; i++) {
+    g.strokeStyle = `rgba(40,36,30,${0.08 + rand() * 0.1})`;
+    g.beginPath();
+    g.moveTo(rand() * w, rand() * h);
+    g.quadraticCurveTo(rand() * w, rand() * h, rand() * w, rand() * h);
+    g.stroke();
   }
   const rough = document.createElement('canvas');
-  rough.width = 4;
-  rough.height = 4;
+  rough.width = w;
+  rough.height = h;
   rough.getContext('2d').fillStyle = 'rgb(0,235,2)';
-  rough.getContext('2d').fillRect(0, 0, 4, 4);
+  rough.getContext('2d').fillRect(0, 0, w, h);
   return {
     map: canvasTexture(c),
+    normalMap: canvasTexture(heightToNormal(hgt, w, h, 2.4), { color: false }),
     roughnessMap: canvasTexture(rough, { color: false }),
   };
 }

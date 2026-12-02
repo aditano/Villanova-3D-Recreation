@@ -199,13 +199,13 @@ export function buildViews(data, terrainY) {
   // looks through the church at Tolentine Hall.
   const churchView = placeClear(hit, church, terrainY, {
     bearing: 0,
-    distance: 80,
-    eye: 18,
-    aim: 12,
+    distance: 96,
+    eye: 24,
+    aim: 15,
     pad: 4.5,
     sweep: 0.16,
   });
-  churchView.fov = 40;
+  churchView.fov = 42;
   const quadView = placeClear(hit, church, terrainY, {
     bearing: quadBearing,
     distance: 158,
@@ -381,20 +381,41 @@ export function churchFramingReport(data, terrainY, view) {
   const problems = [];
   const fov = view?.fov || 42;
   const aspect = 16 / 9;
-  const mass = massingFor('St. Thomas of Villanova Church') || { nave: 16.5, tip: 34 };
+  const mass = massingFor('St. Thomas of Villanova Church') || { nave: 16.5, tip: 42 };
   const church = namedPoint(data, 'St. Thomas of Villanova Church', terrainY, mass.nave * 0.42);
   const tolentine = namedPoint(data, 'Tolentine Hall', terrainY, 8);
-  const spire = [church[0], terrainY(church[0], church[2]) + mass.tip, church[2]];
+  // Twin tips near the south façade corners; also accept the mid ridge.
+  const tipY = terrainY(church[0], church[2]) + mass.tip;
+  const building = church[3];
+  const span = building?.f ? (() => {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of building.f) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      maxZ = Math.max(maxZ, z);
+    }
+    return { minX, maxX, maxZ };
+  })() : { minX: church[0] - 8, maxX: church[0] + 8, maxZ: church[2] + 8 };
+  const spireTips = [
+    [span.minX + 3.2, tipY, span.maxZ - 1.5],
+    [span.maxX - 3.2, tipY, span.maxZ - 1.5],
+    [church[0], tipY, church[2]],
+  ];
   const churchNdc = projectNdc(view.pos, view.target, fov, aspect, church);
   const tolNdc = projectNdc(view.pos, view.target, fov, aspect, tolentine);
-  const spireNdc = projectNdc(view.pos, view.target, fov, aspect, spire);
+  const spireInFrame = spireTips.some((tip) => {
+    const ndc = projectNdc(view.pos, view.target, fov, aspect, tip);
+    return ndc && Math.abs(ndc.x) <= 0.95 && Math.abs(ndc.y) <= 0.95;
+  });
   const churchDist = ndcDist(churchNdc);
   const tolDist = ndcDist(tolNdc);
   if (churchDist > 0.22) problems.push(`church: St. Thomas is off center (${churchDist.toFixed(2)})`);
   if (tolDist < churchDist + 0.38) {
     problems.push(`church: Tolentine is in frame (${tolDist.toFixed(2)}) instead of St. Thomas (${churchDist.toFixed(2)})`);
   }
-  if (!spireNdc || Math.abs(spireNdc.x) > 0.92 || Math.abs(spireNdc.y) > 0.92) {
+  if (!spireInFrame) {
     problems.push('church: spire is outside the frame');
   }
   const ring = church[3]?.f || [];

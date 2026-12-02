@@ -31,6 +31,6 @@ This is still a web model of OSM rings, not a surveyed mesh, and not an Unreal s
 
 - Secondary halls share a few families. An L-shaped footprint keeps a flat roof so a gable does not float off the wings. Bays repeat inside a family. They are modelled frames on masonry, not unique carved stone.
 - There is no screen-space AO and no photogrammetry. Depth comes from the bays, cornices, curbs, tree shadows, and the ground mask.
-- The church nave is 16.5 m and the modeled spire is 34 m so the steeple clears the roof. The OSM height tag is about 30 m and is shorter than the real steeple.
+- The church nave is 16.5 m with twin façade towers and octagonal spires to about 42 m (public descriptions of the ~137 ft Gothic Revival steeples). OSM’s single height tag cannot describe both nave and tips.
 - Grass cards cover the core walks and the quad, not the whole extract. Farther lawn is shaded ground with a soft texture.
 - Trees are instanced spheres and cylinders. Cars are ambient scenery, not a live traffic feed.
