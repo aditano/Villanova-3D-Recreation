@@ -75,12 +75,18 @@ function paintWall(ctx, hgt, w, h, spec, rand) {
     ctx.fillRect(0, 0, w, h);
     for (let y = 0, course = 0; y < h; y += blockH, course++) {
       const shift = course % 2 ? blockW * 0.5 : 0;
-      const drift = 0.86 + rand() * 0.22;
+      const drift = 0.84 + rand() * 0.26;
       for (let x = -blockW; x < w + blockW; x += blockW) {
         const t = rand();
-        ctx.fillStyle = shade(base, drift * (t < 0.08 ? 0.62 : 0.9 + t * 0.22));
+        // Occasional darker kiln brick and lighter sanded faces.
+        const kiln = t < 0.07 ? 0.58 : t > 0.92 ? 1.08 : 0.9 + t * 0.2;
+        ctx.fillStyle = shade(base, drift * kiln);
         ctx.fillRect(x + shift, y, blockW - 1.4, blockH - 1.3);
-        const hh = 0.62 + rand() * 0.12;
+        if (t > 0.82) {
+          ctx.fillStyle = 'rgba(255,230,210,0.08)';
+          ctx.fillRect(x + shift + 1, y + 1, blockW - 3.2, blockH * 0.35);
+        }
+        const hh = 0.58 + rand() * 0.18;
         for (let py = 0; py < blockH - 1; py++) {
           for (let px = 0; px < blockW - 1; px++) {
             const ix = Math.floor(x + shift + px);
@@ -279,24 +285,28 @@ function paintRoof(kind) {
   rough.height = h;
   const rg = rough.getContext('2d');
   if (kind === 'slate') {
-    g.fillStyle = '#3a4048';
+    g.fillStyle = '#343a42';
     g.fillRect(0, 0, w, h);
     hgt.fill(0.45);
-    const tw = 32;
-    const th = 18;
+    const tw = 30;
+    const th = 16;
+    const rand = rng(41);
     for (let y = 0, row = 0; y < h; y += th, row++) {
       const shift = row % 2 ? tw / 2 : 0;
       for (let x = -tw; x < w + tw; x += tw) {
-        g.fillStyle = shade('#4a525c', 0.82 + ((x * 3 + y) % 11) / 28);
-        g.fillRect(x + shift, y, tw - 1, th - 1);
+        const tone = 0.78 + rand() * 0.28;
+        g.fillStyle = shade(rand() > 0.7 ? '#525c68' : '#454e58', tone);
+        g.fillRect(x + shift, y, tw - 1.2, th - 1.1);
+        g.fillStyle = 'rgba(20,22,26,0.18)';
+        g.fillRect(x + shift, y + th - 2.2, tw - 1.2, 1.2);
         for (let px = 1; px < tw - 2; px++) {
           const ix = Math.floor(x + shift + px);
           const iy = y + 1;
-          if (ix >= 0 && iy >= 0 && ix < w && iy < h) hgt[iy * w + ix] = 0.8;
+          if (ix >= 0 && iy >= 0 && ix < w && iy < h) hgt[iy * w + ix] = 0.72 + rand() * 0.2;
         }
       }
     }
-    rg.fillStyle = 'rgb(0,200,20)';
+    rg.fillStyle = 'rgb(0,195,22)';
     rg.fillRect(0, 0, w, h);
   } else {
     g.fillStyle = '#2c3034';

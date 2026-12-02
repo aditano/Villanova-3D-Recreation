@@ -59,9 +59,10 @@ function grassMaps() {
       ctx.fill();
     }
   };
-  blot(28, 90, 220, 0.35);
-  blot(80, 28, 80, 0.4);
-  blot(220, 8, 24, 0.45);
+  blot(18, 120, 260, 0.32);
+  blot(48, 40, 110, 0.36);
+  blot(140, 12, 36, 0.4);
+  blot(320, 3, 10, 0.28);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
@@ -333,7 +334,7 @@ function biomeColor(kind) {
   return [1, 1, 0.9];
 }
 
-export function buildGround(data, yAt) {
+export function buildGround(data, yAt, quality = null) {
   const wear = buildWearMap(data);
   const { minX, minZ, step, cols, rows } = data.terrain;
   const fine = 4;
@@ -379,7 +380,7 @@ export function buildGround(data, yAt) {
       tint[0] = tint[0] * (1 - dirt) + 1.08 * dirt;
       tint[1] = tint[1] * (1 - dirt) + 0.7 * dirt;
       tint[2] = tint[2] * (1 - dirt) + 0.38 * dirt;
-      const shade = 1 - wearS.ao * 0.68;
+      const shade = 1 - wearS.ao * 0.82;
       tint[0] *= shade;
       tint[1] *= shade;
       tint[2] *= shade;
@@ -398,8 +399,9 @@ export function buildGround(data, yAt) {
       colors[i] = tint[0];
       colors[i + 1] = tint[1];
       colors[i + 2] = tint[2];
-      uvs[(row * fCols + col) * 2] = x / 16;
-      uvs[(row * fCols + col) * 2 + 1] = z / 16;
+      // Large world-space UVs so the grass canvas does not grid at aerial range.
+      uvs[(row * fCols + col) * 2] = x / 48;
+      uvs[(row * fCols + col) * 2 + 1] = z / 48;
     }
   }
   const indices = [];
@@ -421,24 +423,24 @@ export function buildGround(data, yAt) {
 
   const maps = grassMaps();
   const material = new THREE.MeshStandardMaterial({
-    color: 0x2f8a32,
+    color: 0x2c8230,
     map: maps.map,
     normalMap: maps.normalMap,
-    roughness: 1,
+    roughness: 0.94,
     metalness: 0,
-    envMapIntensity: 0,
+    envMapIntensity: 0.04,
     vertexColors: true,
   });
-  material.normalScale = new THREE.Vector2(1.25, 1.25);
+  material.normalScale = new THREE.Vector2(1.05, 1.05);
 
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  const tufts = buildTufts(data, yAt, wear);
+  const tufts = buildTufts(data, yAt, wear, quality);
   return { mesh, wear, tufts };
 }
 
-function buildTufts(data, yAt, wear) {
+function buildTufts(data, yAt, wear, quality = null) {
   const buildings = data.buildings || [];
   const pads = [];
   for (const b of buildings) {
@@ -463,13 +465,14 @@ function buildTufts(data, yAt, wear) {
     return false;
   };
   const items = [];
+  const tuftCap = quality?.tuftCap ?? 3800;
   const minX = -70;
   const maxX = 260;
   const minZ = -40;
   const maxZ = 240;
-  const step = 2.55;
-  for (let x = minX; x <= maxX && items.length < 3800; x += step) {
-    for (let z = minZ; z <= maxZ && items.length < 3800; z += step) {
+  const step = quality?.low ? 3.4 : 2.55;
+  for (let x = minX; x <= maxX && items.length < tuftCap; x += step) {
+    for (let z = minZ; z <= maxZ && items.length < tuftCap; z += step) {
       const jx = x + (hash2(x, z) - 0.5) * step * 0.85;
       const jz = z + (hash2(z + 4, x) - 0.5) * step * 0.85;
       if (Math.abs(jx) < 15 && jz > -8 && jz < 76) continue;
