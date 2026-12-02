@@ -1,0 +1,54 @@
+{
+  "auditedAt": "2026-12-02T16:34:06.950Z",
+  "base": "https://aditano.github.io/Villanova-3D-Recreation/",
+  "desktop": {
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "readyMs": 7299,
+    "bytes": 938758,
+    "requests": 4,
+    "byType": {
+      "text/html": 3882,
+      "text/css": 4173,
+      "application/javascript": 607624,
+      "application/json": 323079
+    },
+    "fps": {
+      "avg": 32,
+      "min": 0.7,
+      "max": 63.2,
+      "n": 2
+    },
+    "layers": "142 buildings · 378 roads · 286 paths · 5 tagged heights",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "bootError": ""
+  },
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "readyMs": 1977,
+    "bytes": 938758,
+    "requests": 4,
+    "byType": {
+      "text/html": 3882,
+      "text/css": 4173,
+      "application/javascript": 607624,
+      "application/json": 323079
+    },
+    "fps": {
+      "avg": 21.7,
+      "min": 0.5,
+      "max": 61.3,
+      "n": 3
+    },
+    "layers": "142 buildings · 378 roads · 286 paths · 5 tagged heights",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "bootError": ""
+  }
+}
