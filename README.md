@@ -13,7 +13,8 @@ This is **not** photogrammetry, **not** a scan, and **not** an official Villanov
 - **Lawns** with a green albedo, multi-scale mottling, dirt along paths, contact darkening at walls, short grass cards near the core, and a low displacement that flattens under pavement so walk mode still follows the DEM. Trees line Lancaster, the quad, and major paths.
 - **Rail corridor** as ballast, ties, rails, and catenary poles, plus the station platform. No trains and no GTFS.
 - **Landmark labels** and camera presets: Aerial · Quad · Church · Stadium · Library · Pavilion · Station · Lancaster · Rotate
-- **Afternoon sun** by default (about 15:09), a fill light, soft shadows, a pale horizon with light clouds, and a night path with window glow
+- **Afternoon sun** by default (about 15:09), hemisphere + fill + bounce lights, **PCF soft shadows** on desktop, a pale horizon with light clouds, exponential fog, ACES tone mapping / sRGB output, and a night path with window glow
+- **Mobile quality tier** on narrow viewports: lower pixel ratio, 1024² shadow maps, hard PCF, fewer trees/grass cards — aimed at keeping mobile Safari smooth
 - **Walk mode**: WASD / arrows, Shift to run, drag to look, Esc to leave. Touch devices get a pad. `?view=walk` starts on Lancaster Avenue looking toward the church. Walking follows the terrain and stops at building footprints. Interiors, the stadium stands, and bridge decks are not modeled as walkable spaces
 
 ## Run locally
@@ -62,7 +63,7 @@ Facades, asphalt, roofs, grass, and the field are procedural canvases written fo
 - Not a transit model. The rail line is scenery so the SEPTA Villanova station has a platform context.
 - Not live traffic. Cars and people are placed along the mapped centerlines.
 - Not an interior walkthrough. The stadium stands and bridge decks are not walkable.
-- Not photogrammetry and not a global-illumination render. There is no screen-space ambient occlusion pass; contact shadowing is baked into the ground mask and into cornices, curbs, and reveals. See `docs/qa/VISUAL.md` for what the stills show and what is still short of a game-engine campus.
+- Not photogrammetry and not a global-illumination render. There is no screen-space ambient occlusion pass; contact shadowing is baked into the ground mask and into cornices, curbs, and reveals. See `docs/AUDIT.md` and `docs/qa/VISUAL.md` for stills and remaining gaps versus a game-engine campus.
 
 ## License
 

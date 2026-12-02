@@ -110,8 +110,22 @@ Claimed afternoon sun, fill light, pale horizon/clouds, and landmark massing mat
 5. Gothic stock for Tolentine/Mendel-class halls; keep authored heights only where OSM is absent or implausible.
 6. Keep GPL-3.0-or-later; log any new procedural asset as original GPL material.
 
-## Verification plan
+## After this PR
 
-- `npm test` and `npm run build` exit 0 before merge.
-- After stills under `docs/screenshots/after/` for the same presets.
-- PR description embeds before/after pairs.
+Stills from the improved build (local production serve under the Pages base path): `docs/screenshots/after/`.
+
+| Change | What to look for |
+| --- | --- |
+| Soft shadows + bounce fill | Contact under trees/halls on real GPUs; SwiftShader stills may under-show maps |
+| Stronger fog / cooler zenith | Aerial horizon softens vs before |
+| Grass UV / AO | Less grid tiling; darker wall feet |
+| Multi-lobe canopies | Crown clusters instead of single spheres |
+| Gothic Mendel / Tolentine | Slate pitched roofs on simple rectangular footprints |
+| Low quality tier | Narrow viewport uses fewer instances and hard PCF |
+
+## Verification
+
+- `npm test` — exit 0
+- `npm run build` — exit 0 (~612 KB JS)
+- Before/after stills under `docs/screenshots/`
+- License remains **GPL-3.0-or-later**; no paid assets added (procedural canvases only)
