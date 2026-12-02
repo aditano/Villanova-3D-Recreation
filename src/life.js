@@ -317,25 +317,22 @@ export function buildLife(data, yAt, materials) {
   const pushTree = (x, z, height) => {
     if (trees.length >= treeCap || !openGround(x, z)) return;
     const groundY = yAt(x, z);
-    const kindRoll = hash01(x + 2.1, z + 0.7);
-    const kind = kindRoll > 0.72 ? 'cone' : kindRoll > 0.38 ? 'round' : 'oval';
-    const trunk = height * (kind === 'cone' ? 0.28 : 0.42);
-    const radius = height * (kind === 'cone' ? 0.28 : 0.36);
-    const lean = (hash01(z, x) - 0.5) * 0.12;
+    const trunk = height * 0.4;
+    const radius = height * 0.34;
+    const tone = hash01(x + 1.3, z);
     trees.push({
       x,
       z,
-      canopyY: groundY + trunk + radius * (kind === 'cone' ? 0.55 : 0.28),
+      canopyY: groundY + trunk + radius * 0.34,
       trunkY: groundY + trunk * 0.5,
-      sx: radius * (kind === 'oval' ? 0.95 + hash01(x, z) * 0.4 : 0.78 + hash01(x, z) * 0.3),
-      sy: radius * (kind === 'cone' ? 1.35 : kind === 'oval' ? 0.62 : 0.82),
-      sz: radius * (kind === 'oval' ? 0.7 + hash01(z, x) * 0.28 : 0.78 + hash01(z, x) * 0.3),
+      sx: radius * (0.78 + hash01(x, z) * 0.4),
+      sy: radius * (0.72 + hash01(z + 2, x) * 0.28),
+      sz: radius * (0.76 + hash01(z, x) * 0.38),
       trunkH: trunk,
-      trunkLean: lean,
-      kind,
-      tint: hash01(x + 1.3, z) > 0.62 ? 'olive' : hash01(x + 1.3, z) > 0.32 ? 'dark' : 'light',
+      trunkR: 0.85 + hash01(x + 9, z) * 0.45,
+      tone: tone < 0.34 ? 0 : tone < 0.68 ? 1 : 2,
+      form: Math.floor(hash01(z + 5, x) * 3),
       yaw: hash01(z, x + 4) * Math.PI,
-      dual: kind === 'round' && hash01(x * 0.3, z) > 0.55,
     });
   };
   const pushShrub = (x, z) => {
@@ -422,82 +419,101 @@ export function buildLife(data, yAt, materials) {
     const r = 50 + hash01(i, 5) * 10;
     pushTree(quadLm.x + Math.cos(a) * r, quadLm.z + Math.sin(a) * r, 10 + hash01(i, quadLm.x) * 2.4);
   }
-  const sphereCanopy = new THREE.SphereGeometry(1, 7, 5);
-  const coneCanopy = new THREE.ConeGeometry(1, 2, 7);
-  coneCanopy.translate(0, 1, 0);
-  const byTint = {
-    light: trees.filter((t) => t.tint === 'light'),
-    dark: trees.filter((t) => t.tint === 'dark'),
-    olive: trees.filter((t) => t.tint === 'olive'),
-  };
-  const tintMat = {
-    light: materials.tree,
-    dark: materials.treeDark,
-    olive: materials.treeOlive || materials.treeDark,
-  };
-  const addCanopy = (list, mat, geo) => {
-    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
-    mesh.count = list.length;
-    if (list.length) {
+  const canopyForms = [
+    mergeBufferGeometries([
+      (() => {
+        const g = new THREE.SphereGeometry(0.72, 6, 4);
+        g.translate(0, 0.15, 0);
+        return g;
+      })(),
+      (() => {
+        const g = new THREE.SphereGeometry(0.48, 5, 4);
+        g.translate(0.38, -0.05, 0.12);
+        return g;
+      })(),
+      (() => {
+        const g = new THREE.SphereGeometry(0.42, 5, 4);
+        g.translate(-0.32, 0.02, -0.18);
+        return g;
+      })(),
+    ]),
+    mergeBufferGeometries([
+      (() => {
+        const g = new THREE.SphereGeometry(0.55, 6, 5);
+        g.scale(1, 1.35, 1);
+        return g;
+      })(),
+      (() => {
+        const g = new THREE.SphereGeometry(0.4, 5, 4);
+        g.translate(0.22, -0.28, 0.1);
+        return g;
+      })(),
+    ]),
+    mergeBufferGeometries([
+      (() => {
+        const g = new THREE.SphereGeometry(0.7, 6, 4);
+        g.scale(1.15, 0.72, 1.1);
+        return g;
+      })(),
+      (() => {
+        const g = new THREE.SphereGeometry(0.36, 5, 4);
+        g.translate(0.45, 0.08, -0.2);
+        return g;
+      })(),
+      (() => {
+        const g = new THREE.SphereGeometry(0.34, 5, 4);
+        g.translate(-0.4, 0.05, 0.22);
+        return g;
+      })(),
+    ]),
+  ];
+  const canopyMats = [
+    materials.tree,
+    materials.treeMid || materials.treeOlive || materials.tree,
+    materials.treeDark,
+  ];
+  for (let form = 0; form < canopyForms.length; form++) {
+    for (let tone = 0; tone < canopyMats.length; tone++) {
+      const list = trees.filter((t) => t.form === form && t.tone === tone);
+      if (!list.length) continue;
+      const mesh = new THREE.InstancedMesh(canopyForms[form], canopyMats[tone], list.length);
       placeInstances(
         mesh,
         list.map((t) => ({ x: t.x, y: t.canopyY, z: t.z, yaw: t.yaw, sx: t.sx, sy: t.sy, sz: t.sz })),
       );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     }
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  };
-  for (const tint of ['light', 'dark', 'olive']) {
-    const list = byTint[tint];
-    addCanopy(
-      list.filter((t) => t.kind !== 'cone'),
-      tintMat[tint],
-      sphereCanopy,
-    );
-    addCanopy(
-      list.filter((t) => t.kind === 'cone'),
-      tintMat[tint],
-      coneCanopy,
-    );
   }
-  const duals = trees.filter((t) => t.dual);
-  if (duals.length) {
-    addCanopy(
-      duals.map((t) => ({
-        ...t,
-        canopyY: t.canopyY + t.sy * 0.55,
-        sx: t.sx * 0.72,
-        sy: t.sy * 0.7,
-        sz: t.sz * 0.72,
-      })),
-      materials.treeDark,
-      sphereCanopy,
-    );
-  }
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 6);
+  const trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 1, 6);
   const trunks = new THREE.InstancedMesh(trunkGeo, materials.trunk, Math.max(1, trees.length));
   trunks.count = trees.length;
   if (trees.length) {
     placeInstances(
       trunks,
-      trees.map((t) => ({
-        x: t.x + t.trunkLean,
-        y: t.trunkY,
-        z: t.z,
-        sx: t.kind === 'cone' ? 0.85 : 1,
-        sy: t.trunkH,
-        sz: t.kind === 'cone' ? 0.85 : 1,
-      })),
+      trees.map((t) => ({ x: t.x, y: t.trunkY, z: t.z, sx: t.trunkR, sy: t.trunkH, sz: t.trunkR })),
     );
   }
-  trunks.castShadow = false;
+  trunks.castShadow = true;
+  trunks.receiveShadow = true;
   group.add(trunks);
-  const shrubGeo = new THREE.SphereGeometry(1, 6, 4);
+  const shrubGeo = mergeBufferGeometries([
+    (() => {
+      const g = new THREE.SphereGeometry(0.7, 5, 4);
+      g.scale(1.1, 0.7, 1);
+      return g;
+    })(),
+    (() => {
+      const g = new THREE.SphereGeometry(0.42, 5, 3);
+      g.translate(0.35, -0.05, 0.1);
+      return g;
+    })(),
+  ]);
   const shrubMesh = new THREE.InstancedMesh(shrubGeo, materials.treeDark, Math.max(1, shrubs.length));
   shrubMesh.count = shrubs.length;
   if (shrubs.length) placeInstances(shrubMesh, shrubs);
-  shrubMesh.castShadow = false;
+  shrubMesh.castShadow = true;
   shrubMesh.receiveShadow = true;
   group.add(shrubMesh);
 
