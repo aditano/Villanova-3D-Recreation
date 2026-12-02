@@ -6,6 +6,7 @@ import { buildViews } from './cameras.js';
 import { annotateCrossings } from './crossings.js';
 import { makeTerrain, pointInPoly } from './geo.js';
 import { createMaterials } from './materials.js';
+import { detectQuality } from './quality.js';
 import { createTextures } from './textures.js';
 
 const canvas = document.getElementById('c');
@@ -15,13 +16,20 @@ const clockEl = document.getElementById('clock');
 const timeInput = document.getElementById('time');
 const nav = document.getElementById('nav');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.25 : 1.75));
+const quality = detectQuality(window.innerWidth);
+
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: quality.antialias,
+  powerPreference: 'high-performance',
+  stencil: false,
+});
+renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = quality.toneExposure;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const labelRenderer = new CSS2DRenderer();
@@ -30,8 +38,8 @@ labelRenderer.domElement.className = 'label-layer';
 document.getElementById('app').appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd7e6f4, 0.00013);
-scene.background = new THREE.Color(0xd5e4f2);
+scene.fog = new THREE.FogExp2(0xd2e2f2, quality.fogDensity);
+scene.background = new THREE.Color(0xd0e0f0);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.35, 5000);
 camera.position.set(40, 420, 380);
@@ -44,30 +52,35 @@ controls.minDistance = 6;
 controls.maxDistance = 2200;
 controls.target.set(0, 8, 0);
 
-const hemi = new THREE.HemisphereLight(0xd7ecff, 0x2a5a30, 0.85);
+const hemi = new THREE.HemisphereLight(0xd9edff, 0x355e2e, 0.92);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff3e4, 2.1);
+const sun = new THREE.DirectionalLight(0xfff1df, 2.25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(window.innerWidth < 800 ? 1024 : 2048, window.innerWidth < 800 ? 1024 : 2048);
-sun.shadow.camera.near = 8;
-sun.shadow.camera.far = 1400;
-sun.shadow.bias = -0.00045;
-sun.shadow.normalBias = 0.05;
-sun.shadow.radius = 3.5;
-const fill = new THREE.DirectionalLight(0xd5e4f4, 0.42);
-fill.position.set(-380, 240, -260);
+sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+sun.shadow.camera.near = 6;
+sun.shadow.camera.far = 1600;
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.04;
+sun.shadow.radius = quality.shadowRadius;
+const fill = new THREE.DirectionalLight(0xc9daf0, 0.38);
+fill.position.set(-420, 220, -280);
 scene.add(fill);
+const bounce = new THREE.DirectionalLight(0xe8f0d8, 0.16);
+bounce.position.set(180, 40, 320);
+scene.add(bounce);
 fitShadow(controls.target, 220);
 scene.add(sun);
 scene.add(sun.target);
 
 const sunDir = new THREE.Vector3();
-const dayZenith = new THREE.Color(0x7eb6e6);
-const dayHorizon = new THREE.Color(0xe7f2fb);
+const dayZenith = new THREE.Color(0x6eafdf);
+const dayHorizon = new THREE.Color(0xe4f0fa);
 const nightZenith = new THREE.Color(0x070b12);
 const nightHorizon = new THREE.Color(0x1a2230);
-const warm = new THREE.Color(0xffb57a);
-const sunNoon = new THREE.Color(0xfff6ea);
+const warm = new THREE.Color(0xffb07a);
+const sunNoon = new THREE.Color(0xfff4e6);
+const hemiGroundDay = new THREE.Color(0x355e2e);
+const hemiGroundNight = new THREE.Color(0x101820);
 
 const sky = createSky();
 scene.add(sky.mesh);
@@ -214,25 +227,30 @@ function applyHour(next) {
   const day = THREE.MathUtils.smoothstep(elevation, -0.2, 0.32);
   const night = 1 - day;
   const sunset = Math.max(0, 1 - Math.abs(elevation) / 0.38) * (0.35 + 0.65 * day);
-  sunDir.set(Math.cos(angle), Math.max(0.08, elevation), 0.42).normalize();
+  // +X east, +Z south: afternoon sun comes from the southwest.
+  sunDir.set(Math.cos(angle) * 0.92, Math.max(0.1, elevation), 0.55 + Math.sin(angle) * 0.08).normalize();
   const anchor = walking ? camera.position : controls.target;
-  const span = walking ? 90 : camera.position.distanceTo(anchor) * 0.9;
+  const span = walking ? 85 : camera.position.distanceTo(anchor) * 0.85;
   fitShadow(anchor, span);
-  sun.position.copy(anchor).addScaledVector(sunDir, THREE.MathUtils.clamp(span, 70, 480) * 2.4);
+  sun.position.copy(anchor).addScaledVector(sunDir, THREE.MathUtils.clamp(span, 70, 480) * 2.35);
   sun.target.position.copy(anchor);
-  sun.intensity = 0.05 + 2.05 * day;
+  sun.intensity = 0.06 + 2.2 * day;
   sun.color.copy(warm).lerp(sunNoon, 1 - sunset);
-  hemi.intensity = 0.16 + 0.72 * day;
-  fill.intensity = 0.1 + 0.46 * day;
+  hemi.intensity = 0.18 + 0.78 * day;
+  fill.intensity = 0.08 + 0.4 * day;
+  bounce.intensity = 0.04 + 0.14 * day;
   hemi.color.copy(nightHorizon).lerp(dayHorizon, day);
+  hemi.groundColor.copy(hemiGroundNight).lerp(hemiGroundDay, day);
   sky.uniforms.uSunDir.value.copy(sunDir);
   sky.uniforms.uDay.value = day;
   sky.uniforms.uZenith.value.copy(nightZenith).lerp(dayZenith, day);
   sky.uniforms.uHorizon.value.copy(nightHorizon).lerp(dayHorizon, day);
-  sky.uniforms.uHorizon.value.lerp(warm, sunset * 0.45);
+  sky.uniforms.uHorizon.value.lerp(warm, sunset * 0.5);
   sky.uniforms.uGlow.value.copy(warm);
+  scene.fog.density = quality.fogDensity * (0.85 + 0.25 * day);
   scene.fog.color.copy(sky.uniforms.uHorizon.value);
   scene.background.copy(scene.fog.color);
+  renderer.toneMappingExposure = quality.toneExposure * (0.94 + 0.1 * day + sunset * 0.06);
   if (campus?.facades) {
     for (const mat of campus.facades) mat.emissiveIntensity = 0.03 + night * 0.85;
   }
@@ -523,12 +541,12 @@ async function main() {
   terrainY = makeTerrain(data.terrain);
   scene.environment = makeEnv(renderer);
   const materials = createMaterials(createTextures());
-  const built = buildCampus(data, terrainY, materials);
+  const built = buildCampus(data, terrainY, materials, quality);
   scene.add(built.group);
   blockers = built.blockers;
   const framed = buildViews(data, terrainY);
   const views = framed.views;
-  campus = { views, facades: materials.facadeList, data, update: built.update };
+  campus = { views, facades: materials.facadeList, data, update: built.update, quality };
   const params = new URLSearchParams(location.search);
   if (params.get('clean') === '1') labelRenderer.domElement.style.display = 'none';
   if (params.get('hour')) applyHour(Number(params.get('hour')));
@@ -559,7 +577,10 @@ async function main() {
   window.__campus = {
     ready: true,
     setView: (name) => go(name, false),
+    quality,
   };
+  window.__auditRenderer = renderer;
+  window.__auditScene = scene;
 }
 
 main().catch((err) => {

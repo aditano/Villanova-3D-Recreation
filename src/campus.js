@@ -41,11 +41,11 @@ function addSlabs(group, items, yAt, material, lift, skip) {
   addMesh(group, mergeParts(geos), material);
 }
 
-export function buildCampus(data, yAt, materials) {
+export function buildCampus(data, yAt, materials, quality = null) {
   const group = new THREE.Group();
   group.name = 'campus';
 
-  const ground = buildGround(data, yAt);
+  const ground = buildGround(data, yAt, quality);
   group.add(ground.mesh);
   if (ground.tufts) group.add(ground.tufts);
 
@@ -59,7 +59,7 @@ export function buildCampus(data, yAt, materials) {
   const structures = buildStructures(data, yAt, materials);
   group.add(structures.group);
 
-  const life = buildLife(data, yAt, materials);
+  const life = buildLife(data, yAt, materials, quality);
   group.add(life.group);
 
   return {
