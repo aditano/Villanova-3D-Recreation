@@ -320,11 +320,17 @@ function buildStock(b, yAt, parts, acc, kind) {
   const y0 = footprintBase(b.f, yAt);
   const frame = orientedFrame(ring);
   const footprintArea = Math.abs(shapeAreaXZ(ring));
-  const rectangular = footprintArea > frame.length * frame.width * 0.62;
+  const rectangular = footprintArea > frame.length * frame.width * 0.78;
   const pitched =
     rectangular &&
-    (kind === 'gothic' || kind === 'house' || kind === 'dorm' || (kind === 'block' && b.h < 11 && frame.width < 22));
-  const rise = pitched ? Math.min(5.2, Math.max(2.2, frame.width * 0.26)) : 0;
+    frame.width < 22 &&
+    (kind === 'gothic' ||
+      kind === 'hall' ||
+      kind === 'center' ||
+      kind === 'house' ||
+      kind === 'dorm' ||
+      (kind === 'block' && b.h < 14));
+  const rise = pitched ? Math.min(6.2, Math.max(2.4, frame.width * 0.28)) : 0;
   const eave = y0 + (pitched ? Math.max(4.2, b.h - rise) : b.h);
   const walls = parts.walls[fam];
   const shell = stackShell({ ...parts, walls }, ring, y0, eave, spec, acc, {
@@ -448,19 +454,16 @@ function buildChurch(b, yAt, parts, acc) {
   const overhang = 1.15;
   const hl = frame.length / 2;
   const hw = frame.width / 2;
-  const tower = 4.6;
   const yE = y0 + nave;
   const yR = y0 + nave + Math.min(9.2, Math.max(ridge - nave, frame.width * 0.2));
   const slopeSide = (pSign) => {
-    for (const [u0, u1] of [[-hl - overhang, -tower], [tower, hl + overhang]]) {
-      const p = pSign * (hw + overhang);
-      const a = framePoint(frame, u0, p, yE);
-      const b = framePoint(frame, u1, p, yE);
-      const c = framePoint(frame, u1, 0, yR);
-      const d = framePoint(frame, u0, 0, yR);
-      if (pSign > 0) parts.slate.quad(b, a, d, c);
-      else parts.slate.quad(a, b, c, d);
-    }
+    const p = pSign * (hw + overhang);
+    const a = framePoint(frame, -hl - overhang, p, yE);
+    const b = framePoint(frame, hl + overhang, p, yE);
+    const c = framePoint(frame, hl + overhang, 0, yR);
+    const d = framePoint(frame, -hl - overhang, 0, yR);
+    if (pSign > 0) parts.slate.quad(b, a, d, c);
+    else parts.slate.quad(a, b, c, d);
   };
   slopeSide(-1);
   slopeSide(1);
@@ -483,29 +486,86 @@ function buildChurch(b, yAt, parts, acc) {
     }
   }
   const [cx, cz] = ringCentroid(ring);
-  const towerRing = rectRing({ ...frame, cx, cz, ux: frame.ux, uz: frame.uz, px: frame.px, pz: frame.pz }, 3.5, 3.5);
-  const tEdges = edgesOf(towerRing);
-  shadeWalls(walls, tEdges, y0 + nave - 0.2, y0 + 23.2, FAMILIES.limestone);
-  band(parts.trim, tEdges, y0 + 22.4, y0 + 23.5, 0.18, 0.42);
-  const tipY = y0 + mass.tip;
-  const baseY = y0 + 23.4;
-  const corners = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    corners.push([cx + Math.cos(a) * 3.15, baseY, cz + Math.sin(a) * 3.15]);
-  }
-  const tip = [cx, tipY, cz];
-  for (let i = 0; i < 8; i++) {
-    const a = corners[i];
-    const c = corners[(i + 1) % 8];
-    parts.spire.tri(a, c, tip);
-  }
-  addBox(parts.trim, cx, tipY + 0.85, cz, 0.18, 1.7, 0.18);
-  addBox(parts.trim, cx, tipY + 1.45, cz, 0.95, 0.16, 0.16);
+  // Prefer the long southward-facing façade, not a chamfered corner stub.
   let south = null;
   for (const edge of edges) {
-    const mz = (edge.az + edge.bz) / 2;
-    if (!south || mz > south.mz) south = { edge, mz };
+    if (edge.len < 6 || edge.nz < 0.25) continue;
+    const score = edge.len * (0.55 + edge.nz);
+    if (!south || score > south.score) south = { edge, score };
+  }
+  if (!south) {
+    for (const edge of edges) {
+      const mz = (edge.az + edge.bz) / 2;
+      if (!south || mz > south.mz) south = { edge, mz: mz, score: edge.len };
+    }
+  }
+  // Twin façade towers + octagonal spires (~42 m tip), per public Gothic Revival descriptions.
+  const towerH = mass.tower || 19.2;
+  const tipY = y0 + mass.tip;
+  const half = 2.75;
+  const towerCenters = [];
+  if (south && south.edge.len > 10) {
+    const edge = south.edge;
+    for (const t of [0.22, 0.78]) {
+      const along = t * edge.len;
+      const tx = edge.ax + edge.dx * along + edge.nx * 0.2;
+      const tz = edge.az + edge.dz * along + edge.nz * 0.2;
+      towerCenters.push([tx, tz]);
+    }
+  } else {
+    const southSign = frame.pz >= 0 ? 1 : -1;
+    for (const u of [-hl * 0.42, hl * 0.42]) {
+      const [tx, , tz] = framePoint(frame, u, southSign * hw * 0.92, 0);
+      towerCenters.push([tx, tz]);
+    }
+  }
+  for (const [tx, tz] of towerCenters) {
+    const towerRing = rectRing(
+      { cx: tx, cz: tz, ux: frame.ux, uz: frame.uz, px: frame.px, pz: frame.pz },
+      half,
+      half,
+    );
+    const tEdges = edgesOf(towerRing);
+    shadeWalls(walls, tEdges, y0 + 0.2, y0 + towerH, FAMILIES.limestone);
+    band(parts.trim, tEdges, y0 + towerH - 1.1, y0 + towerH + 0.15, 0.2, 0.48);
+    const baseY = y0 + towerH + 0.05;
+    const corners = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      corners.push([tx + Math.cos(a) * 2.55, baseY, tz + Math.sin(a) * 2.55]);
+    }
+    const tip = [tx, tipY, tz];
+    for (let i = 0; i < 8; i++) {
+      parts.spire.tri(corners[i], corners[(i + 1) % 8], tip);
+    }
+    addBox(parts.trim, tx, tipY + 0.9, tz, 0.16, 1.8, 0.16);
+    addBox(parts.trim, tx, tipY + 1.55, tz, 0.85, 0.14, 0.14);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const px = tx + Math.cos(a) * 3.05;
+      const pz = tz + Math.sin(a) * 3.05;
+      addBox(parts.trim, px, y0 + towerH + 0.85, pz, 0.55, 1.7, 0.55);
+      parts.spire.tri(
+        [px - 0.35, y0 + towerH + 1.7, pz - 0.35],
+        [px + 0.35, y0 + towerH + 1.7, pz - 0.35],
+        [px, y0 + towerH + 3.1, pz],
+      );
+      parts.spire.tri(
+        [px + 0.35, y0 + towerH + 1.7, pz - 0.35],
+        [px + 0.35, y0 + towerH + 1.7, pz + 0.35],
+        [px, y0 + towerH + 3.1, pz],
+      );
+      parts.spire.tri(
+        [px + 0.35, y0 + towerH + 1.7, pz + 0.35],
+        [px - 0.35, y0 + towerH + 1.7, pz + 0.35],
+        [px, y0 + towerH + 3.1, pz],
+      );
+      parts.spire.tri(
+        [px - 0.35, y0 + towerH + 1.7, pz + 0.35],
+        [px - 0.35, y0 + towerH + 1.7, pz - 0.35],
+        [px, y0 + towerH + 3.1, pz],
+      );
+    }
   }
   if (south && south.edge.len > 6) {
     const edge = south.edge;
@@ -529,16 +589,8 @@ function buildChurch(b, yAt, parts, acc) {
       appendGeometry(parts.trim, bar);
     }
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const px = cx + Math.cos(a) * 4.15;
-    const pz = cz + Math.sin(a) * 4.15;
-    addBox(parts.trim, px, y0 + 24.3, pz, 0.7, 2.3, 0.7);
-    parts.spire.tri([px - 0.45, y0 + 25.4, pz - 0.45], [px + 0.45, y0 + 25.4, pz - 0.45], [px, y0 + 27.1, pz]);
-    parts.spire.tri([px + 0.45, y0 + 25.4, pz - 0.45], [px + 0.45, y0 + 25.4, pz + 0.45], [px, y0 + 27.1, pz]);
-    parts.spire.tri([px + 0.45, y0 + 25.4, pz + 0.45], [px - 0.45, y0 + 25.4, pz + 0.45], [px, y0 + 27.1, pz]);
-    parts.spire.tri([px - 0.45, y0 + 25.4, pz + 0.45], [px - 0.45, y0 + 25.4, pz - 0.45], [px, y0 + 27.1, pz]);
-  }
+  void cx;
+  void cz;
 }
 
 function buildPavilion(b, yAt, parts, acc) {
@@ -559,26 +611,32 @@ function buildPavilion(b, yAt, parts, acc) {
     ribSpacing: 2.35,
   });
   const frame = orientedFrame(ring);
-  const strips = 8;
-  const hl = frame.length / 2 + 0.8;
-  const hw = frame.width / 2 + 0.6;
-  for (let i = 0; i < strips; i++) {
-    const t0 = -0.5 + i / strips;
-    const t1 = -0.5 + (i + 1) / strips;
-    const arch = (t) => Math.sin((t + 0.5) * Math.PI);
-    const yA = y0 + wallTop + mass.arch * arch(t0);
-    const yB = y0 + wallTop + mass.arch * arch(t1);
-    const u0 = t0 * frame.length;
-    const u1 = t1 * frame.length;
-    parts.membrane.quad(
-      framePoint(frame, u0, -hw, yA),
-      framePoint(frame, u1, -hw, yB),
-      framePoint(frame, u1, hw, yB),
-      framePoint(frame, u0, hw, yA),
-      [i / strips, 0, (i + 1) / strips, 0, (i + 1) / strips, hw / 4, i / strips, hw / 4],
-    );
+  // Low-poly hyperbolic-paraboloid silhouette (public descriptions of the pavilion roof).
+  const uSeg = 10;
+  const pSeg = 6;
+  const hl = frame.length / 2 + 0.9;
+  const hw = frame.width / 2 + 0.7;
+  const arch = mass.arch || 8.2;
+  const heightAt = (u, p) => {
+    const nu = u / hl;
+    const np = p / hw;
+    return y0 + wallTop + arch * (0.42 + 0.58 * (1 - nu * nu) * (1 - 0.35 * np * np) + 0.18 * nu * np);
+  };
+  for (let i = 0; i < uSeg; i++) {
+    const u0 = -hl + (i / uSeg) * 2 * hl;
+    const u1 = -hl + ((i + 1) / uSeg) * 2 * hl;
+    for (let j = 0; j < pSeg; j++) {
+      const p0 = -hw + (j / pSeg) * 2 * hw;
+      const p1 = -hw + ((j + 1) / pSeg) * 2 * hw;
+      parts.membrane.quad(
+        framePoint(frame, u0, p0, heightAt(u0, p0)),
+        framePoint(frame, u1, p0, heightAt(u1, p0)),
+        framePoint(frame, u1, p1, heightAt(u1, p1)),
+        framePoint(frame, u0, p1, heightAt(u0, p1)),
+        [i / uSeg, j / pSeg, (i + 1) / uSeg, j / pSeg, (i + 1) / uSeg, (j + 1) / pSeg, i / uSeg, (j + 1) / pSeg],
+      );
+    }
   }
-  void hl;
   const [ex, , ez] = framePoint(frame, -frame.length / 2 - 2.2, 0, 0);
   const yaw = Math.atan2(frame.ux, frame.uz);
   addBox(parts.glass, ex, y0 + 4.2, ez, 8, 7.2, 14, yaw);

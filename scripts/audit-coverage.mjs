@@ -11,7 +11,7 @@ const data = JSON.parse(readFileSync(path, 'utf8'));
 const problems = [];
 
 const required = [
-  ['St. Thomas of Villanova Church', { fam: 'gothic', min: 14, spire: 26 }],
+  ['St. Thomas of Villanova Church', { fam: 'gothic', min: 14, spire: 40 }],
   ['Falvey Memorial Library', { fam: 'library', min: 16 }],
   ['Connelly Center', { fam: 'center', min: 12 }],
   ['Finneran Pavilion', { fam: 'arena', min: 20 }],
