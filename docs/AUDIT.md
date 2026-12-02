@@ -43,3 +43,6 @@ No distance LOD; everything draws. Caps already limit trees (~860), shrubs (~520
 2. Twin-spire church + pavilion hypar silhouette from public references only.
 3. More pitched roofs; material/grass/path variance; tree variety.
 4. Re-shoot stills; `npm test` + `npm run build`; keep mobile Safari constraints.
+
+## After stills
+`docs/qa/audit-after/` and `docs/qa/audit-after/mobile/` — same presets after the lighting, landmark, material, and vegetation commits. Twin church steeples and denser fog/sky should read in church/walk frames; soft shadows remain limited under headless SwiftShader but use `PCFSoftShadowMap` in real browsers.
