@@ -120,7 +120,23 @@ function placeInstances(mesh, items) {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 }
 
-export function buildLife(data, yAt, materials) {
+export function canopyGeometry() {
+  const lobes = [];
+  const main = new THREE.IcosahedronGeometry(1, 1);
+  lobes.push(main);
+  const a = new THREE.IcosahedronGeometry(0.62, 0);
+  a.translate(0.42, 0.18, 0.12);
+  lobes.push(a);
+  const b = new THREE.IcosahedronGeometry(0.55, 0);
+  b.translate(-0.38, 0.12, -0.22);
+  lobes.push(b);
+  const c = new THREE.IcosahedronGeometry(0.48, 0);
+  c.translate(0.08, 0.38, -0.3);
+  lobes.push(c);
+  return mergeBufferGeometries(lobes);
+}
+
+export function buildLife(data, yAt, materials, opts = {}) {
   const group = new THREE.Group();
   group.name = 'life';
   const buildings = data.buildings || [];
@@ -134,6 +150,9 @@ export function buildLife(data, yAt, materials) {
     (data.landmarks || []).find((lm) => lm.id === 'quad') ||
     (data.landmarks || []).find((lm) => lm.id === 'church') ||
     { x: 80, z: 90 };
+  const treeCap = opts.treeCap ?? 860;
+  const shrubCap = opts.shrubCap ?? 520;
+  const lampCap = opts.lampCap ?? 220;
 
   for (const road of data.roads || []) {
     const profile = roadProfile(road);
@@ -277,7 +296,7 @@ export function buildLife(data, yAt, materials) {
       const x = b[0] - (dz / sl) * lat * side;
       const z = b[1] + (dx / sl) * lat * side;
       if (insideBuildings(x, z, buildings)) continue;
-      if (lamps.length < 220) lamps.push({ x, y: yAt(x, z) + 4.1, z });
+      if (lamps.length < lampCap) lamps.push({ x, y: yAt(x, z) + 4.1, z });
     }
   }
   const pole = new THREE.CylinderGeometry(0.08, 0.11, 8.2, 6);
@@ -305,8 +324,6 @@ export function buildLife(data, yAt, materials) {
   const trees = [];
   const shrubs = [];
   const pitches = data.pitches || [];
-  const treeCap = 860;
-  const shrubCap = 520;
   const openGround = (x, z) => {
     if (Math.abs(x) < 16 && z > -8 && z < 76) return false;
     if (insideBuildings(x, z, buildings)) return false;
@@ -317,19 +334,21 @@ export function buildLife(data, yAt, materials) {
   const pushTree = (x, z, height) => {
     if (trees.length >= treeCap || !openGround(x, z)) return;
     const groundY = yAt(x, z);
-    const trunk = height * 0.42;
-    const radius = height * 0.36;
+    const trunkH = height * (0.38 + hash01(x + 0.2, z) * 0.1);
+    const radius = height * (0.32 + hash01(z, x + 0.7) * 0.1);
+    const tint = hash01(x + 2.1, z + 0.4);
     trees.push({
       x,
       z,
-      canopyY: groundY + trunk + radius * 0.28,
-      trunkY: groundY + trunk * 0.5,
-      sx: radius * (0.82 + hash01(x, z) * 0.36),
-      sy: radius * 0.78,
-      sz: radius * (0.8 + hash01(z, x) * 0.34),
-      trunkH: trunk,
-      dark: hash01(x + 1.3, z) > 0.48,
+      canopyY: groundY + trunkH + radius * 0.22,
+      trunkY: groundY + trunkH * 0.5,
+      sx: radius * (0.78 + hash01(x, z) * 0.4),
+      sy: radius * (0.72 + hash01(x + 5, z) * 0.28),
+      sz: radius * (0.76 + hash01(z, x) * 0.38),
+      trunkH,
+      dark: tint > 0.55,
       yaw: hash01(z, x + 4) * Math.PI,
+      color: tint > 0.72 ? 0x4a8a3e : tint > 0.4 ? 0x3a7036 : 0x2f5c30,
     });
   };
   const pushShrub = (x, z) => {
@@ -416,7 +435,7 @@ export function buildLife(data, yAt, materials) {
     const r = 50 + hash01(i, 5) * 10;
     pushTree(quadLm.x + Math.cos(a) * r, quadLm.z + Math.sin(a) * r, 10 + hash01(i, quadLm.x) * 2.4);
   }
-  const canopy = new THREE.SphereGeometry(1, 7, 5);
+  const canopy = canopyGeometry();
   const darkTrees = trees.filter((t) => t.dark);
   const lightTrees = trees.filter((t) => !t.dark);
   const addCanopy = (list, mat) => {
@@ -425,7 +444,16 @@ export function buildLife(data, yAt, materials) {
     if (list.length) {
       placeInstances(
         mesh,
-        list.map((t) => ({ x: t.x, y: t.canopyY, z: t.z, yaw: t.yaw, sx: t.sx, sy: t.sy, sz: t.sz })),
+        list.map((t) => ({
+          x: t.x,
+          y: t.canopyY,
+          z: t.z,
+          yaw: t.yaw,
+          sx: t.sx,
+          sy: t.sy,
+          sz: t.sz,
+          color: t.color,
+        })),
       );
     }
     mesh.castShadow = true;
@@ -434,21 +462,37 @@ export function buildLife(data, yAt, materials) {
   };
   addCanopy(lightTrees, materials.tree);
   addCanopy(darkTrees, materials.treeDark);
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 6);
+  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.36, 1, 7);
   const trunks = new THREE.InstancedMesh(trunkGeo, materials.trunk, Math.max(1, trees.length));
   trunks.count = trees.length;
   if (trees.length) {
     placeInstances(
       trunks,
-      trees.map((t) => ({ x: t.x, y: t.trunkY, z: t.z, sx: 1, sy: t.trunkH, sz: 1 })),
+      trees.map((t) => ({
+        x: t.x,
+        y: t.trunkY,
+        z: t.z,
+        sx: 0.85 + hash01(t.x, t.z) * 0.35,
+        sy: t.trunkH,
+        sz: 0.85 + hash01(t.z, t.x) * 0.35,
+        yaw: t.yaw * 0.2,
+      })),
     );
   }
-  trunks.castShadow = false;
+  trunks.castShadow = true;
   group.add(trunks);
-  const shrubGeo = new THREE.SphereGeometry(1, 6, 4);
+  const shrubGeo = new THREE.IcosahedronGeometry(1, 0);
   const shrubMesh = new THREE.InstancedMesh(shrubGeo, materials.treeDark, Math.max(1, shrubs.length));
   shrubMesh.count = shrubs.length;
-  if (shrubs.length) placeInstances(shrubMesh, shrubs);
+  if (shrubs.length) {
+    placeInstances(
+      shrubMesh,
+      shrubs.map((s) => ({
+        ...s,
+        color: hash01(s.x, s.z) > 0.5 ? 0x2f5a32 : 0x3a6e34,
+      })),
+    );
+  }
   shrubMesh.castShadow = false;
   shrubMesh.receiveShadow = true;
   group.add(shrubMesh);

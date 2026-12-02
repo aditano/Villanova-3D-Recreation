@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildCampus } from './campus.js';
 import { buildViews } from './cameras.js';
 import { annotateCrossings } from './crossings.js';
 import { makeTerrain, pointInPoly } from './geo.js';
 import { createMaterials } from './materials.js';
+import { applyAnisotropy, detectQuality } from './quality.js';
 import { createTextures } from './textures.js';
 
 const canvas = document.getElementById('c');
@@ -15,13 +20,18 @@ const clockEl = document.getElementById('clock');
 const timeInput = document.getElementById('time');
 const nav = document.getElementById('nav');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.25 : 1.75));
+const quality = detectQuality();
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: quality.antialias,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = quality.shadowEnabled;
+renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = quality.exposure;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const labelRenderer = new CSS2DRenderer();
@@ -30,7 +40,7 @@ labelRenderer.domElement.className = 'label-layer';
 document.getElementById('app').appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd7e6f4, 0.00013);
+scene.fog = new THREE.FogExp2(0xd7e6f4, quality.fogDensity);
 scene.background = new THREE.Color(0xd5e4f2);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.35, 5000);
@@ -44,22 +54,37 @@ controls.minDistance = 6;
 controls.maxDistance = 2200;
 controls.target.set(0, 8, 0);
 
-const hemi = new THREE.HemisphereLight(0xd7ecff, 0x2a5a30, 0.85);
+const hemi = new THREE.HemisphereLight(0xdcefff, 0x355a32, 0.78);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff3e4, 2.1);
-sun.castShadow = true;
-sun.shadow.mapSize.set(window.innerWidth < 800 ? 1024 : 2048, window.innerWidth < 800 ? 1024 : 2048);
+const sun = new THREE.DirectionalLight(0xfff1df, 2.35);
+sun.castShadow = quality.shadowEnabled;
+const shadowRes = quality.shadowMapSize;
+sun.shadow.mapSize.set(shadowRes, shadowRes);
 sun.shadow.camera.near = 8;
 sun.shadow.camera.far = 1400;
-sun.shadow.bias = -0.00045;
-sun.shadow.normalBias = 0.05;
-sun.shadow.radius = 3.5;
-const fill = new THREE.DirectionalLight(0xd5e4f4, 0.42);
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.04;
+sun.shadow.radius = quality.shadowRadius;
+const fill = new THREE.DirectionalLight(0xc9daf0, 0.38);
 fill.position.set(-380, 240, -260);
 scene.add(fill);
+const bounce = new THREE.DirectionalLight(0xc5d8a8, 0.18);
+bounce.position.set(120, 40, 220);
+scene.add(bounce);
 fitShadow(controls.target, 220);
 scene.add(sun);
 scene.add(sun.target);
+
+let composer = null;
+let fxaaPass = null;
+if (quality.fxaa) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  fxaaPass = new ShaderPass(FXAAShader);
+  const pr = renderer.getPixelRatio();
+  fxaaPass.material.uniforms.resolution.value.set(1 / (window.innerWidth * pr), 1 / (window.innerHeight * pr));
+  composer.addPass(fxaaPass);
+}
 
 const sunDir = new THREE.Vector3();
 const dayZenith = new THREE.Color(0x7eb6e6);
@@ -91,16 +116,21 @@ const walkState = {
 
 function makeEnv(gl) {
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 32;
+  c.width = 128;
+  c.height = 64;
   const g = c.getContext('2d');
-  const grd = g.createLinearGradient(0, 0, 0, 32);
-  grd.addColorStop(0, '#7eb6e6');
-  grd.addColorStop(0.42, '#d5e6f6');
-  grd.addColorStop(0.74, '#e7f1fb');
-  grd.addColorStop(1, '#c5d4bc');
+  const grd = g.createLinearGradient(0, 0, 0, 64);
+  grd.addColorStop(0, '#6aa8de');
+  grd.addColorStop(0.35, '#c8ddf2');
+  grd.addColorStop(0.62, '#e8f2fb');
+  grd.addColorStop(0.78, '#d5e4c8');
+  grd.addColorStop(1, '#8fa878');
   g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 32);
+  g.fillRect(0, 0, 128, 64);
+  g.fillStyle = 'rgba(255,230,190,0.35)';
+  g.beginPath();
+  g.arc(96, 18, 10, 0, Math.PI * 2);
+  g.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -183,14 +213,18 @@ function createSky() {
         float elev = clamp(dir.y, 0.0, 1.0);
         float h = pow(elev, 0.52);
         vec3 col = mix(uHorizon, uZenith, h);
-        float dust = exp(-elev * 8.0);
-        col = mix(col, uGlow, dust * 0.16 * uDay);
-        float skyMask = smoothstep(0.015, 0.16, dir.y);
+        float dust = exp(-elev * 7.2);
+        col = mix(col, uGlow, dust * 0.22 * uDay);
+        float skyMask = smoothstep(0.012, 0.18, dir.y);
         vec2 cuv = dir.xz / (dir.y + 0.22);
-        float cloud = smoothstep(0.46, 0.74, fbm(cuv * 1.55));
-        col = mix(col, vec3(0.95, 0.96, 0.97), cloud * 0.78 * skyMask * uDay);
-        float sun = pow(max(dot(dir, uSunDir), 0.0), 90.0);
-        col += uGlow * sun * (0.22 + 0.4 * uDay);
+        float cloud = smoothstep(0.44, 0.72, fbm(cuv * 1.45));
+        float cloud2 = smoothstep(0.55, 0.82, fbm(cuv * 2.8 + 3.1));
+        col = mix(col, vec3(0.96, 0.97, 0.98), cloud * 0.72 * skyMask * uDay);
+        col = mix(col, vec3(0.92, 0.94, 0.96), cloud2 * 0.35 * skyMask * uDay);
+        float sun = pow(max(dot(dir, uSunDir), 0.0), 72.0);
+        float halo = pow(max(dot(dir, uSunDir), 0.0), 8.0);
+        col += uGlow * sun * (0.28 + 0.45 * uDay);
+        col += uGlow * halo * 0.08 * uDay;
         float stars = step(0.9975, fract(sin(dot(floor(dir * 700.0), vec3(12.9, 78.2, 37.7))) * 43758.5));
         col += vec3(0.85) * stars * smoothstep(0.45, 0.8, elev) * (1.0 - uDay);
         gl_FragColor = vec4(col, 1.0);
@@ -220,10 +254,11 @@ function applyHour(next) {
   fitShadow(anchor, span);
   sun.position.copy(anchor).addScaledVector(sunDir, THREE.MathUtils.clamp(span, 70, 480) * 2.4);
   sun.target.position.copy(anchor);
-  sun.intensity = 0.05 + 2.05 * day;
+  sun.intensity = 0.05 + 2.25 * day;
   sun.color.copy(warm).lerp(sunNoon, 1 - sunset);
-  hemi.intensity = 0.16 + 0.72 * day;
-  fill.intensity = 0.1 + 0.46 * day;
+  hemi.intensity = 0.14 + 0.68 * day;
+  fill.intensity = 0.08 + 0.4 * day;
+  bounce.intensity = 0.04 + 0.16 * day;
   hemi.color.copy(nightHorizon).lerp(dayHorizon, day);
   sky.uniforms.uSunDir.value.copy(sunDir);
   sky.uniforms.uDay.value = day;
@@ -481,6 +516,11 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
+  if (composer) {
+    composer.setSize(window.innerWidth, window.innerHeight);
+    const pr = renderer.getPixelRatio();
+    fxaaPass.material.uniforms.resolution.value.set(1 / (window.innerWidth * pr), 1 / (window.innerHeight * pr));
+  }
 });
 
 const clock = new THREE.Clock();
@@ -509,7 +549,8 @@ function animate() {
   else updateWalk(dt);
   if (campus?.update) campus.update(dt, 1 - sky.uniforms.uDay.value);
   applyHour(hour);
-  renderer.render(scene, camera);
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 }
 
@@ -522,13 +563,15 @@ async function main() {
   annotateCrossings(data);
   terrainY = makeTerrain(data.terrain);
   scene.environment = makeEnv(renderer);
-  const materials = createMaterials(createTextures());
-  const built = buildCampus(data, terrainY, materials);
+  const textures = createTextures();
+  applyAnisotropy(textures, quality.anisotropy);
+  const materials = createMaterials(textures);
+  const built = buildCampus(data, terrainY, materials, quality);
   scene.add(built.group);
   blockers = built.blockers;
   const framed = buildViews(data, terrainY);
   const views = framed.views;
-  campus = { views, facades: materials.facadeList, data, update: built.update };
+  campus = { views, facades: materials.facadeList, data, update: built.update, quality: quality.id };
   const params = new URLSearchParams(location.search);
   if (params.get('clean') === '1') labelRenderer.domElement.style.display = 'none';
   if (params.get('hour')) applyHour(Number(params.get('hour')));
@@ -549,15 +592,17 @@ async function main() {
     if (id && !views[btn.dataset.view]) btn.disabled = true;
   }
   const heightTagged = (data.buildings || []).filter((b) => b.hs === 'height' || b.hs === 'levels').length;
-  layersEl.textContent = `${data.buildings.length} buildings · ${data.roads.length} roads · ${data.paths.length} paths · ${heightTagged} tagged heights`;
+  layersEl.textContent = `${data.buildings.length} buildings · ${data.roads.length} roads · ${data.paths.length} paths · ${heightTagged} tagged heights · ${quality.id}`;
   const initial = params.get('view') || 'aerial';
   if (initial === 'walk' || params.get('walk') === '1') await go('walk', false);
   else await go(campus.views[initial] ? initial : 'aerial', false);
   loader.classList.add('hidden');
   loader.setAttribute('aria-busy', 'false');
   document.body.dataset.ready = '1';
+  document.body.dataset.quality = quality.id;
   window.__campus = {
     ready: true,
+    quality: quality.id,
     setView: (name) => go(name, false),
   };
 }

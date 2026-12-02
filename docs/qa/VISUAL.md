@@ -2,6 +2,8 @@
 
 Compared with the maquette that was live before this branch. Before stills are the previous renderer (flat extrusions, thin road ribbons, one lawn color). Pavilion, Lancaster, and Walk did not exist as presets, so those before frames are the aerial fallback.
 
+For the later lighting / materials / vegetation fidelity pass (soft shadows, quality tiers, multi-lobe trees, stronger contact AO), see `docs/qa/AUDIT.md` and the `before-fidelity` / `after-fidelity` stills.
+
 ## What changed
 
 - **Roads.** Each OSM centerline is a cross-section: asphalt, curbs, sidewalks, shoulders on the expressway, edge lines, and a double-yellow or dashed center where the class calls for it. Intersections get asphalt discs so junctions are not grass. Paths stay gravel. The rail corridor is ballast, ties, rails, and catenary poles. Ambient cars sit on the asphalt, offset into a lane or the curb.
